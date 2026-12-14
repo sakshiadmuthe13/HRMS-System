@@ -4,7 +4,7 @@
   "main": "server.js",
   "scripts": {
     "dev": "nodemon server.js",
-    "start": "nodemon server.js",
+    "start": "node server.js",
     "admin:create": "node scripts/createAdmin.js",
     "admin:reset-password": "node scripts/resetAdminPassword.js",
     "test": "node --test"
