@@ -8,7 +8,7 @@ import {
   startOfMonth,
   subMonths,
 } from "date-fns";
-import { AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { Calendar as CalendarIcon, Plus, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "react-toastify";
 import DatePicker from "../../components/DatePicker";
@@ -219,7 +219,7 @@ const AdminHolidayCalendar = () => {
                   : "bg-gray-50/50 border-gray-200 text-primary hover:bg-white hover:shadow-xl hover:shadow-primary/5";
 
                 return (
-                  <motion.div
+                  <Motion.div
                     key={key}
                     whileHover={{ scale: 1.05 }}
                     className={`aspect-square p-3 rounded-2xl border transition-all flex flex-col items-start justify-between relative group overflow-hidden ${cellVariantClass}`}
@@ -240,7 +240,7 @@ const AdminHolidayCalendar = () => {
                         <Trash2 size={12} />
                       </button>
                     )}
-                  </motion.div>
+                  </Motion.div>
                 );
               })}
             </div>

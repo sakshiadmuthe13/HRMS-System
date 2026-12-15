@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { User, Upload, CheckCircle2, XCircle, Eye, Download, Phone, MapPin, Briefcase, Calendar as CalendarIcon, ShieldCheck, Mail, Building, Landmark, MoreHorizontal, FileText, Camera, ArrowRight } from "lucide-react";
 import DatePicker from "../../components/DatePicker";
 import AdminSelect from "../../components/AdminSelect";
+import { shouldShowTechnicalReporting } from "../../utils/profileReporting";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 
@@ -44,7 +45,7 @@ const formatDateDMY = (date) => {
   return `${day}/${month}/${year}`;
 };
 
-const HRProfilePage = ({ profileApiPrefix = "/hr/profile" }) => {
+const HRProfilePage = ({ profileApiPrefix = "/hr/profile", hideOrganizationHierarchy = false }) => {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -258,9 +259,9 @@ const HRProfilePage = ({ profileApiPrefix = "/hr/profile" }) => {
           transition={{ duration: 0.25 }}
         >
           {activeTab === "overview" && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Personal details info card */}
-              <div className="lg:col-span-2 space-y-6">
+                <div className={`${hideOrganizationHierarchy ? "lg:col-span-3" : "lg:col-span-2"} space-y-6`}>
                 <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                   <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2.5">
                     <User size={20} className="text-primary" /> Personal Information
@@ -320,7 +321,7 @@ const HRProfilePage = ({ profileApiPrefix = "/hr/profile" }) => {
               </div>
 
               {/* Administrative reporting chain card */}
-              <div className="space-y-6">
+              {!hideOrganizationHierarchy && <div className="space-y-6">
                 <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                   <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2.5">
                     <Building size={20} className="text-primary" /> Organization Hierarchy
@@ -328,7 +329,7 @@ const HRProfilePage = ({ profileApiPrefix = "/hr/profile" }) => {
                   <div className="space-y-5">
                     {[
                       { label: "Executive Head", person: profile?.reportingManager, role: "Primary Approver" },
-                      { label: "Technical Lead", person: profile?.technicalReporting, role: "Functional Lead" },
+                      ...(shouldShowTechnicalReporting(profile) ? [{ label: "Technical Lead", person: profile?.technicalReporting, role: "Functional Lead" }] : []),
                       { label: "Compliance Admin", person: profile?.administrativeReporting, role: "Compliance Controller" }
                     ].map((chain, i) => (
                       <div key={i} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
@@ -344,7 +345,7 @@ const HRProfilePage = ({ profileApiPrefix = "/hr/profile" }) => {
                     ))}
                   </div>
                 </div>
-              </div>
+              </div>}
             </div>
           )}
 

@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useState, useEffect } from "react";
 import { Users, Crown, User, Shield, ArrowRight, UserCheck, Search, Layout, MoreHorizontal } from "lucide-react";
 
@@ -60,7 +61,7 @@ const Teams = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {teams.length > 0 ? teams.map((team, i) => (
-          <motion.div
+          <Motion.div
             key={team._id || i}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -106,7 +107,7 @@ const Teams = () => {
                 Project Logs <ArrowRight size={11} />
               </button>
             </div>
-          </motion.div>
+          </Motion.div>
         )) : (
           <div className="col-span-full py-12 bg-background/50 rounded-2xl border border-dashed border-border flex flex-col items-center justify-center text-center">
             <div className="p-4 bg-white rounded-full shadow-sm mb-3 text-text-secondary/20"><Users size={32} /></div>

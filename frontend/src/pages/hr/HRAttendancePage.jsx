@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, subMonths, addMonths, getDay } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { toast } from "react-toastify";
@@ -32,7 +32,7 @@ const apiGet = (p) => fetchJson(p);
 const apiPost = (p, body) => fetchJson(p, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
 const CelebrationCard = ({ title, items, loading, emptyMessage, icon: _Icon, iconColor }) => (
-  <motion.div
+  <Motion.div
     initial={{ opacity: 0, y: 10 }}
     animate={{ opacity: 1, y: 0 }}
     className="flex-1 rounded-2xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md"
@@ -55,7 +55,7 @@ const CelebrationCard = ({ title, items, loading, emptyMessage, icon: _Icon, ico
     ) : (
       <ul className="space-y-2">
         {items.map((item, i) => (
-          <motion.li
+          <Motion.li
             key={item.id || i}
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
@@ -67,11 +67,11 @@ const CelebrationCard = ({ title, items, loading, emptyMessage, icon: _Icon, ico
               <span className="block truncate text-xs font-semibold text-text">{item.name}</span>
               <span className="block truncate text-[10px] font-medium uppercase tracking-tight text-text-secondary">{hrSystemRoleLabel(item)}</span>
             </div>
-          </motion.li>
+          </Motion.li>
         ))}
       </ul>
     )}
-  </motion.div>
+  </Motion.div>
 );
 
 const HRAttendancePage = () => {
@@ -298,7 +298,7 @@ const HRAttendancePage = () => {
         <div className="flex w-full items-center gap-3 lg:w-auto">
           <AnimatePresence mode="wait">
             {canCheckIn ? (
-              <motion.button
+              <Motion.button
                 key="in"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -308,10 +308,10 @@ const HRAttendancePage = () => {
                 className="btn btn-primary h-12 w-full rounded-xl lg:w-40 disabled:opacity-50"
               >
                 <LogIn size={18} /> Check In
-              </motion.button>
+              </Motion.button>
             ) : canCheckOut ? (
               <div className="flex gap-3 w-full lg:w-auto">
-                <motion.button
+                <Motion.button
                   key="break"
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -321,8 +321,8 @@ const HRAttendancePage = () => {
                   className="btn btn-secondary h-12 w-full rounded-xl lg:w-40 disabled:opacity-50"
                 >
                   <Coffee size={18} /> {isOnBreak ? "Resume Work" : "Take Break"}
-                </motion.button>
-                <motion.button
+                </Motion.button>
+                <Motion.button
                   key="out"
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -332,7 +332,7 @@ const HRAttendancePage = () => {
                   className="btn btn-primary h-12 w-full rounded-xl lg:w-40 disabled:opacity-50"
                 >
                   <LogOut size={18} /> Check Out
-                </motion.button>
+                </Motion.button>
               </div>
             ) : (
               <div className="flex-1 rounded-xl border border-emerald-200 bg-surface px-6 py-3 font-bold text-text-secondary shadow-sm lg:flex-none">
@@ -401,7 +401,7 @@ const HRAttendancePage = () => {
                   if (isToday) cellClass = "border-primary bg-primary/10 text-primary shadow-sm";
 
                   return (
-                    <motion.div
+                    <Motion.div
                       key={cell}
                       whileHover={{ y: -2, scale: 1.04 }}
                       className={`relative flex aspect-square cursor-default flex-col items-center justify-center rounded-xl border p-1 transition-colors sm:rounded-2xl sm:p-1.5 ${cellClass}`}
@@ -427,7 +427,7 @@ const HRAttendancePage = () => {
                       {isHoliday && <div className="w-full truncate px-0.5 text-center text-[7px] font-bold uppercase leading-none tracking-tight">Holiday</div>}
                       {isLeave && <div className="text-[7px] font-bold uppercase leading-none tracking-tight">Leave</div>}
                       {isToday && <div className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />}
-                    </motion.div>
+                    </Motion.div>
                   );
                 })}
               </div>
@@ -520,7 +520,7 @@ const HRAttendancePage = () => {
       <AnimatePresence>
         {breakModal.show && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -556,7 +556,7 @@ const HRAttendancePage = () => {
                   const endTime = b.end ? format(new Date(b.end), "h:mm a").toLowerCase() : "Ongoing";
                   const diffMin = b.start && b.end ? Math.round((new Date(b.end) - new Date(b.start)) / 60000) : null;
                   return (
-                    <motion.div
+                    <Motion.div
                       key={idx}
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
@@ -578,11 +578,11 @@ const HRAttendancePage = () => {
                           </p>
                         )}
                       </div>
-                    </motion.div>
+                    </Motion.div>
                   );
                 })}
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -590,13 +590,13 @@ const HRAttendancePage = () => {
       {/* ── Confirmation Modal ── */}
       <AnimatePresence>
         {confirmModal.show && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-primary/20 p-4 backdrop-blur-md"
           >
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -631,8 +631,8 @@ const HRAttendancePage = () => {
                   {confirmModal.title === "Break Time Exceeded" ? "OK" : (confirmModal.title.includes("Check-In") ? "Continue Check-In" : "Check Out Anyway")}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </Motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
     </div>

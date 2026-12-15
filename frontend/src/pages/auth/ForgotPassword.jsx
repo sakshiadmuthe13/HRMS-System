@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
@@ -42,7 +43,7 @@ const ForgotPassword = () => {
       <div className="absolute top-[-200px] right-[10%] md:right-[15%] w-[300px] h-[300px] rounded-full bg-[#1A9DC2] opacity-10 z-0 pointer-events-none"></div>
       <div className="absolute bottom-[-200px] left-[10%] md:left-[15%] w-[300px] h-[300px] rounded-full bg-[#12637E] opacity-10 z-0 pointer-events-none"></div>
 
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5 }}
@@ -108,13 +109,13 @@ const ForgotPassword = () => {
             </div>
 
             {message && (
-              <motion.p
+              <Motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="text-center text-[11px] font-bold text-[#12637E] bg-[#12637E]/5 p-3 rounded-lg border border-[#12637E]/10"
               >
                 {message}
-              </motion.p>
+              </Motion.p>
             )}
           </form>
           <div className="mt-12 w-full max-w-[300px] mx-auto flex items-center justify-center text-[11px] font-bold text-gray-900">
@@ -132,7 +133,7 @@ const ForgotPassword = () => {
             </Link>
           </div>
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 };

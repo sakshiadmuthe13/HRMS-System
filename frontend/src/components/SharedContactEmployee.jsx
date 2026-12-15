@@ -15,6 +15,7 @@ import {
   UserPlus
 } from "lucide-react";
 import ProfileAvatar from "./ProfileAvatar";
+import AdminSelect, { AdminModuleScope } from "./AdminSelect";
 import { hrSystemRoleLabel } from "../utils/hrSystemRoleLabel";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -54,7 +55,11 @@ const SharedContactEmployee = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
+  const [departmentFilter, setDepartmentFilter] = useState(initialFilters.department || "");
   const [positionFilter, setPositionFilter] = useState(initialFilters.position || "");
+  const [roleFilter, setRoleFilter] = useState(initialFilters.role || "");
+  const [statusFilter, setStatusFilter] = useState(initialFilters.status || "");
+  const showDirectoryFilters = role === "leader";
 
   const fetchDirectory = useCallback(async (query = "") => {
     setError("");
@@ -85,17 +90,40 @@ const SharedContactEmployee = ({
   }, [fetchDirectory]);
 
   useEffect(() => {
+    setDepartmentFilter(initialFilters.department || "");
     setPositionFilter(initialFilters.position || "");
-  }, [initialFilters.position]);
+    setRoleFilter(initialFilters.role || "");
+    setStatusFilter(initialFilters.status || "");
+  }, [initialFilters.department, initialFilters.position, initialFilters.role, initialFilters.status]);
 
   const handleSubmit = async (event) => {
     if (event) event.preventDefault();
     fetchDirectory(searchTerm.trim());
   };
 
-  const visibleResults = positionFilter
-    ? results.filter((employee) => employee.position === positionFilter)
-    : results;
+  const employeeResults = results.filter(
+    (employee) => employee.role !== "admin" && employee.role !== "manager"
+  );
+  const departmentOptions = [...new Set(employeeResults.map((employee) => employee.department).filter(Boolean))].sort();
+  const positionOptions = [...new Set(employeeResults.map((employee) => employee.position).filter(Boolean))].sort();
+  const roleOptions = [...new Map(employeeResults.filter((employee) => employee.role).map((employee) => [
+    employee.role,
+    hrSystemRoleLabel(employee),
+  ]))].sort((first, second) => first[1].localeCompare(second[1]));
+  const directoryResults = employeeResults.filter((employee) =>
+    (!departmentFilter || employee.department === departmentFilter) &&
+    (!positionFilter || employee.position === positionFilter) &&
+    (!roleFilter || employee.role === roleFilter) &&
+    (!statusFilter || (statusFilter === "active" ? employee.isActive !== false : employee.isActive === false))
+  );
+  const hasDirectoryFilters = Boolean(departmentFilter || positionFilter || roleFilter || statusFilter);
+  const clearDirectoryFilters = () => {
+    setDepartmentFilter("");
+    setPositionFilter("");
+    setRoleFilter("");
+    setStatusFilter("");
+    clearCurrentDashboardFilter();
+  };
 
   const roleLabels = {
     admin: "Admin Access — All Roles",
@@ -137,38 +165,77 @@ const SharedContactEmployee = ({
 
       {/* Search Form */}
       <div className={`${professional ? "rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5" : "rounded-[3rem] border border-gray-200 bg-white p-10 shadow-2xl"}`}>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary/50"
-              size={18}
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by Name, Email, Phone, or Department..."
-              className={`${professional ? "h-12 rounded-xl bg-gray-50 pl-11 pr-4 text-sm" : "rounded-[2rem] bg-gray-50 p-6 pl-16 text-sm shadow-inner"} w-full border border-gray-200 font-semibold text-primary outline-none transition-all placeholder:text-secondary/40 focus:border-primary focus:ring-4 focus:ring-primary/10`}
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className={`${professional ? "h-12 rounded-xl px-6 text-xs" : "min-w-[200px] rounded-[2rem] px-12 py-6 text-[10px] shadow-xl shadow-primary/20"} flex items-center justify-center gap-2 bg-primary font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60`}
-          >
-            {loading ? (
-              "Searching..."
-            ) : (
-              <>
-                <ArrowRight size={16} /> Search
-              </>
-            )}
-          </button>
-        </form>
+        {role !== "leader" && (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary/50"
+                size={18}
+              />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search by Name, Email, Phone, or Department..."
+                className={`${professional ? "h-12 rounded-xl bg-gray-50 pl-11 pr-4 text-sm" : "rounded-[2rem] bg-gray-50 p-6 pl-16 text-sm shadow-inner"} w-full border border-gray-200 font-semibold text-primary outline-none transition-all placeholder:text-secondary/40 focus:border-primary focus:ring-4 focus:ring-primary/10`}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className={`${professional ? "h-12 rounded-xl px-6 text-xs" : "min-w-[200px] rounded-[2rem] px-12 py-6 text-[10px] shadow-xl shadow-primary/20"} flex items-center justify-center gap-2 bg-primary font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60`}
+            >
+              {loading ? (
+                "Searching..."
+              ) : (
+                <>
+                  <ArrowRight size={16} /> Search
+                </>
+              )}
+            </button>
+          </form>
+        )}
         {error && (
           <p className="mt-3 text-xs font-semibold text-red-600">
             {error}
           </p>
+        )}
+        {showDirectoryFilters && (
+          <div className={role === "leader" ? "" : "mt-4"}>
+            <AdminModuleScope>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <label className="block min-w-0">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">Department</span>
+                  <AdminSelect value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} aria-label="Filter by department" className="w-full">
+                    <option value="">All Departments</option>
+                    {departmentOptions.map((department) => <option key={department} value={department}>{department}</option>)}
+                  </AdminSelect>
+                </label>
+                <label className="block min-w-0">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">Position</span>
+                  <AdminSelect value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)} aria-label="Filter by position" className="w-full">
+                    <option value="">All Positions</option>
+                    {positionOptions.map((position) => <option key={position} value={position}>{position}</option>)}
+                  </AdminSelect>
+                </label>
+                <label className="block min-w-0">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">User Role</span>
+                  <AdminSelect value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} aria-label="Filter by user role" className="w-full">
+                    <option value="">All User Roles</option>
+                    {roleOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </AdminSelect>
+                </label>
+                <label className="block min-w-0">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-secondary">Employment Status</span>
+                  <AdminSelect value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by employment status" className="w-full">
+                    <option value="">All Employment Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </AdminSelect>
+                </label>
+              </div>
+            </AdminModuleScope>
+          </div>
         )}
       </div>
 
@@ -181,15 +248,15 @@ const SharedContactEmployee = ({
           </h3>
           <div className="flex w-fit items-center gap-2 rounded-full border border-gray-100 bg-gray-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-secondary">
             <Filter size={12} />
-            {searched ? `${visibleResults.length} Employees` : "Search above"}
+            {searched ? `${directoryResults.length} Employees` : "Search above"}
           </div>
         </div>
 
-        {positionFilter && (
+        {hasDirectoryFilters && !showDirectoryFilters && (
           <div className="mt-4 flex items-center justify-between rounded-xl border border-primary/15 bg-primary/5 px-4 py-2 text-xs font-semibold text-primary">
-            <span>Dashboard filter: {positionFilter}</span>
-            <button type="button" onClick={() => { setPositionFilter(""); clearCurrentDashboardFilter(); }} className="font-bold hover:underline">
-              Clear filter
+            <span>Filters applied</span>
+            <button type="button" onClick={clearDirectoryFilters} className="font-bold hover:underline">
+              Clear filters
             </button>
           </div>
         )}
@@ -230,7 +297,7 @@ const SharedContactEmployee = ({
                     Enter a name, email, or phone to search
                   </td>
                 </tr>
-              ) : visibleResults.length === 0 ? (
+              ) : directoryResults.length === 0 ? (
                 <tr>
                   <td
                     colSpan="4"
@@ -240,7 +307,7 @@ const SharedContactEmployee = ({
                   </td>
                 </tr>
               ) : (
-                visibleResults.map((employee, i) => (
+                directoryResults.map((employee, i) => (
                   <Motion.tr
                     key={employee._id}
                     initial={{ opacity: 0, x: -16 }}

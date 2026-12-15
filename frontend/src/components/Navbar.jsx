@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -64,7 +64,7 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-3 group">
-          <motion.img
+          <Motion.img
             src="/qiro-logo.png"
             alt="Logo"
             className="w-10 h-10 object-contain group-hover:rotate-12 transition-transform duration-300"
@@ -99,7 +99,7 @@ const Navbar = () => {
                 className="relative px-5 py-2 text-sm font-semibold uppercase tracking-wider transition-colors duration-300 text-slate-600 hover:text-primary"
               >
                 {isActive && (
-                  <motion.span
+                  <Motion.span
                     layoutId="activeNavBackground"
                     className="absolute inset-0 bg-white rounded-full shadow-sm"
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
@@ -114,7 +114,7 @@ const Navbar = () => {
         {/* CTA Login Button */}
         <div className="hidden md:block">
           <Link to="/login">
-            <motion.button
+            <Motion.button
               whileHover={{ 
                 scale: 1.05,
                 boxShadow: "0 10px 25px -5px rgba(18, 99, 126, 0.4)"
@@ -123,26 +123,26 @@ const Navbar = () => {
               className="bg-primary hover:bg-secondary text-white px-7 py-2.5 rounded-full font-bold shadow-lg shadow-primary/20 transition-colors duration-300"
             >
               Login
-            </motion.button>
+            </Motion.button>
           </Link>
         </div>
 
         {/* Mobile Menu Toggle */}
         <div className="md:hidden">
-          <motion.button
+          <Motion.button
             onClick={() => setMenuOpen(!menuOpen)}
             whileTap={{ scale: 0.9 }}
             className="text-primary hover:bg-gray-100 p-2.5 rounded-xl transition-colors border border-gray-200/60"
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
-          </motion.button>
+          </Motion.button>
         </div>
       </div>
 
       {/* Mobile Menu Dropdown */}
       <AnimatePresence>
         {menuOpen && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
@@ -172,7 +172,7 @@ const Navbar = () => {
                 Login
               </Link>
             </div>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
     </nav>

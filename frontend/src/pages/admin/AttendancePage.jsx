@@ -73,11 +73,6 @@ const isPresentAttendance = (row) => {
 const getEmployeeName = (row) =>
   row?.user?.name || (typeof row?.user === "string" ? row.user : "-");
 
-const getEmployeeKey = (row) => {
-  const user = row?.user;
-  return String((user && typeof user === "object" ? user._id : user) || getEmployeeName(row));
-};
-
 const getEmployeeInitials = (name) =>
   String(name || "")
     .trim()
@@ -134,19 +129,12 @@ const AttendancePage = ({ hideSubtitle = false, splitLeadershipRoles = false, in
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [currentTime, setCurrentTime] = useState(() => new Date());
-  const [employeeFilter, setEmployeeFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [breakModal, setBreakModal] = useState({ show: false, name: "", breaks: [], total: 0 });
 
-  const employeeOptions = [...new Map(
-    rows.map((row) => [getEmployeeKey(row), getEmployeeName(row)])
-  )]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label));
   const roleOptions = [...new Set(rows.map((row) => getAttendanceRole(row, splitLeadershipRoles)).filter(Boolean))].sort();
   const filteredRows = rows.filter((row) =>
-    (!employeeFilter || getEmployeeKey(row) === employeeFilter) &&
     (!roleFilter || getAttendanceRole(row, splitLeadershipRoles) === roleFilter) &&
     (!statusFilter ||
       (statusFilter === "Present"
@@ -285,51 +273,7 @@ const AttendancePage = ({ hideSubtitle = false, splitLeadershipRoles = false, in
         )}
       </div>
 
-      {!isHr && (
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:max-w-3xl sm:grid-cols-3">
-          <label className="flex flex-col gap-2 text-xs font-bold uppercase tracking-wider text-secondary">
-            Employee
-            <AdminSelect
-              value={employeeFilter}
-              onChange={(event) => setEmployeeFilter(event.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-primary outline-none focus:border-primary"
-            >
-              <option value="">All Employees</option>
-              {employeeOptions.map((employee) => (
-                <option key={employee.value} value={employee.value}>{employee.label}</option>
-              ))}
-            </AdminSelect>
-          </label>
-          <label className="flex flex-col gap-2 text-xs font-bold uppercase tracking-wider text-secondary">
-            Role
-            <AdminSelect
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-primary outline-none focus:border-primary"
-            >
-              <option value="">All Roles</option>
-              {roleOptions.map((roleOption) => (
-                <option key={roleOption} value={roleOption}>{formatRoleLabel(roleOption)}</option>
-              ))}
-            </AdminSelect>
-          </label>
-          <label className="flex flex-col gap-2 text-xs font-bold uppercase tracking-wider text-secondary">
-            Status
-            <AdminSelect
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-primary outline-none focus:border-primary"
-            >
-              <option value="">All Statuses</option>
-              <option value="Present">Present</option>
-              <option value="Absent">Absent</option>
-              <option value="Leave">On Leave</option>
-            </AdminSelect>
-          </label>
-        </div>
-      )}
-
-      <section aria-label="Attendance summary" className="mb-6 grid grid-cols-1 gap-4 sm:max-w-3xl sm:grid-cols-3">
+      <section aria-label="Attendance summary" className="mb-3 grid grid-cols-1 gap-4 sm:max-w-3xl sm:grid-cols-3">
         {summaryCards.map(({ label, value, Icon, tone }) => {
           const toneClasses = {
             slate: "bg-slate-100 text-slate-600",
@@ -360,6 +304,37 @@ const AttendancePage = ({ hideSubtitle = false, splitLeadershipRoles = false, in
           );
         })}
       </section>
+
+      {!isHr && (
+        <div className="mb-6 flex w-full flex-col items-end gap-4 sm:flex-row sm:justify-end">
+          <label className="flex w-full flex-col gap-2 text-xs font-bold uppercase tracking-wider text-secondary sm:w-52">
+            Role
+            <AdminSelect
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-primary outline-none focus:border-primary"
+            >
+              <option value="">All Roles</option>
+              {roleOptions.map((roleOption) => (
+                <option key={roleOption} value={roleOption}>{formatRoleLabel(roleOption)}</option>
+              ))}
+            </AdminSelect>
+          </label>
+          <label className="flex w-full flex-col gap-2 text-xs font-bold uppercase tracking-wider text-secondary sm:w-52">
+            Status
+            <AdminSelect
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-primary outline-none focus:border-primary"
+            >
+              <option value="">All Statuses</option>
+              <option value="Present">Present</option>
+              <option value="Absent">Absent</option>
+              <option value="Leave">On Leave</option>
+            </AdminSelect>
+          </label>
+        </div>
+      )}
 
       {/* Error message */}
       {error && (

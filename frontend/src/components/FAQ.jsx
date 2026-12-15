@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
 const faqData = [
@@ -29,18 +29,18 @@ const AccordionItem = ({ question, answer, isOpen, toggle }) => {
         className="w-full flex justify-between items-center text-left py-3 text-slate-800 font-bold text-base sm:text-lg transition-colors hover:text-primary"
       >
         <span>{question}</span>
-        <motion.span
+        <Motion.span
           animate={{ rotate: isOpen ? 180 : 0 }}
           transition={{ duration: 0.25 }}
           className="text-slate-400 group-hover:text-primary ml-4"
         >
           <ChevronDown size={20} />
-        </motion.span>
+        </Motion.span>
       </button>
 
       <AnimatePresence initial={false}>
         {isOpen && (
-          <motion.div
+          <Motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -50,7 +50,7 @@ const AccordionItem = ({ question, answer, isOpen, toggle }) => {
             <p className="text-slate-550 text-sm leading-relaxed pb-4 pr-6">
               {answer}
             </p>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
     </div>
@@ -68,7 +68,7 @@ const FAQ = () => {
     <section className="py-24 bg-white px-6">
       <div className="max-w-3xl mx-auto w-full">
         {/* Title */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -78,10 +78,10 @@ const FAQ = () => {
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900">
             Frequently Asked Questions
           </h2>
-        </motion.div>
+        </Motion.div>
 
         {/* Accordion List */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -97,7 +97,7 @@ const FAQ = () => {
               toggle={() => handleToggle(index)}
             />
           ))}
-        </motion.div>
+        </Motion.div>
       </div>
     </section>
   );

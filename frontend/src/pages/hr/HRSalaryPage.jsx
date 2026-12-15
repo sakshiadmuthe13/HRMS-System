@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import AdminSelect from "../../components/AdminSelect";
-import { AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { Banknote, TrendingUp, Calculator, History, ShieldCheck, Info, FileText, Download, Printer, X, Edit3 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -214,7 +214,7 @@ const PayslipModal = ({ employee, month, year, data, onClose, logoBase64, paymen
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
@@ -510,7 +510,7 @@ const PayslipModal = ({ employee, month, year, data, onClose, logoBase64, paymen
             </div>
           </div>
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 };
@@ -945,16 +945,16 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
         <div className="space-y-8">
           <AnimatePresence mode="wait">
             {isCalculating ? (
-              <motion.div
+              <Motion.div
                 key="calc"
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 className="bg-white p-8 rounded-[2.5rem] shadow-xl border border-gray-200 text-center space-y-4"
               >
                 <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
                 <p className="text-secondary font-bold">Auditing Attendance...</p>
-              </motion.div>
+              </Motion.div>
             ) : salaryDetails ? (
-              <motion.div
+              <Motion.div
                 key="details"
                 initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
                 className="bg-primary p-8 rounded-[2.5rem] shadow-2xl text-white relative overflow-hidden"
@@ -1060,7 +1060,7 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
                     );
                   })()}
                 </div>
-              </motion.div>
+              </Motion.div>
             ) : (
               <div className="bg-gray-50 border-2 border-dashed border-gray-200 p-8 rounded-[2.5rem] text-center">
                 <Info className="mx-auto mb-4 text-gray-500" size={32} />
@@ -1075,7 +1075,7 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
       <AnimatePresence>
         {showSuccess && selected && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/20 backdrop-blur-md p-4">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -1110,7 +1110,7 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
               >
                 Continue
               </button>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

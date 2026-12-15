@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useEffect } from 'react';
 import Navbar from '../components/Navbar';
 
@@ -10,7 +11,7 @@ const Privacy = () => {
     <div className="bg-slate-50 text-slate-850 min-h-screen relative font-sans">
       <Navbar />
       <div className="max-w-4xl mx-auto px-6 py-24 sm:py-32">
-        <motion.div 
+        <Motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="bg-white rounded-3xl p-8 sm:p-12 shadow-sm border border-slate-200"
@@ -65,7 +66,7 @@ const Privacy = () => {
               If you have any questions about this Privacy Policy, please contact your HR administrator or our support team.
             </p>
           </div>
-        </motion.div>
+        </Motion.div>
       </div>
     </div>
   );

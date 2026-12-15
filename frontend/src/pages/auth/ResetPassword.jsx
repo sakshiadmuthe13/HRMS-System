@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
@@ -58,7 +59,7 @@ const ResetPassword = () => {
       <div className="absolute top-0 right-0 w-1/2 h-1/2 bg-primary/5 rounded-full blur-3xl -mr-20 -mt-20"></div>
       <div className="absolute bottom-0 left-0 w-1/2 h-1/2 bg-secondary/5 rounded-full blur-3xl -ml-20 -mb-20"></div>
 
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
@@ -119,13 +120,13 @@ const ResetPassword = () => {
             </button>
 
             {message && (
-              <motion.p
+              <Motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="text-center text-sm font-bold text-primary bg-primary/5 p-4 rounded-xl border border-primary/10"
               >
                 {message}
-              </motion.p>
+              </Motion.p>
             )}
 
             <div className="pt-4">
@@ -155,7 +156,7 @@ const ResetPassword = () => {
             </div>
           </div>
 
-          <motion.div
+          <Motion.div
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.3, duration: 0.5 }}
@@ -170,9 +171,9 @@ const ResetPassword = () => {
             <p className="text-white/80 font-medium leading-relaxed max-w-sm mx-auto">
               Please enter the code sent to your email and choose a strong new password to regain access to your account.
             </p>
-          </motion.div>
+          </Motion.div>
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 };

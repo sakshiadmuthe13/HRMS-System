@@ -345,8 +345,8 @@ const formatDateDMY = (value) => {
   }).format(date);
 };
 
-const roleLabel = (role, position, adminRoleMode = false) => {
-  if (adminRoleMode && ["team_lead", "tech_lead"].includes(role)) {
+const roleLabel = (role) => {
+  if (["team_lead", "tech_lead"].includes(role)) {
     return role === "team_lead" ? "Team Lead" : "Tech Lead";
   }
   return SYSTEM_ROLES.find((item) => item.value === role)?.label || role || "Employee";
@@ -371,6 +371,7 @@ const EmployeeManagementPage = ({
   compactFormTopSpacing = false,
   adminRoleMode = false,
   adminPanelMode = false,
+  showManagerInDirectory = false,
   initialFilters = {},
 }) => {
   const [users, setUsers] = useState([]);
@@ -420,9 +421,21 @@ const EmployeeManagementPage = ({
     setStatusFilter(initialFilters.status || "");
   }, [initialFilters.department, initialFilters.position, initialFilters.role, initialFilters.status]);
 
+  const directoryUsers = useMemo(
+    () => users.filter((user) => user.role !== "admin" && (showManagerInDirectory || user.role !== "manager")),
+    [users, showManagerInDirectory]
+  );
+
+  const directoryRoleFilters = useMemo(
+    () => (adminRoleMode ? ADMIN_USER_ROLE_FILTERS : USER_ROLE_FILTERS).filter(
+      (role) => role.value !== "admin" && (showManagerInDirectory || role.value !== "manager")
+    ),
+    [adminRoleMode, showManagerInDirectory]
+  );
+
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return users.filter((user) => {
+    return directoryUsers.filter((user) => {
       const matchesSearch =
         !query ||
         [user.name, user.email, user.employeeId, user.phone]
@@ -437,7 +450,7 @@ const EmployeeManagementPage = ({
         (statusFilter === "active" ? user.isActive !== false : user.isActive === false);
       return matchesSearch && matchesDepartment && matchesPosition && matchesRole && matchesStatus;
     });
-  }, [users, search, departmentFilter, positionFilter, roleFilter, statusFilter, adminRoleMode]);
+  }, [directoryUsers, search, departmentFilter, positionFilter, roleFilter, statusFilter, adminRoleMode]);
 
   const reportingManagers = users.filter(
     (user) => user._id !== editing && user.isActive !== false && REPORTING_ROLES.has(user.role)
@@ -623,7 +636,7 @@ const EmployeeManagementPage = ({
       { value: "", label: eligibleUsers.length ? `Select ${field === "reportingManager" ? "Reporting Manager" : field === "technicalReporting" ? "Technical Authority" : "Administrative Authority"}` : noEligibleMessage },
       ...eligibleUsers.map((user) => ({
         value: user._id,
-        label: `${user.name} — ${user.position || roleLabel(user.role, user.position, adminRoleMode)}`,
+        label: `${user.name} — ${roleLabel(user.role)}`,
       })),
     ];
   };
@@ -679,7 +692,7 @@ const EmployeeManagementPage = ({
           value={roleFilter}
           onChange={setRoleFilter}
           label="Filter by User Role"
-          options={[{ value: "", label: "All User Roles" }, ...(adminRoleMode ? ADMIN_USER_ROLE_FILTERS : USER_ROLE_FILTERS).map((role) => ({ value: role.value, label: role.label }))]}
+          options={[{ value: "", label: "All User Roles" }, ...directoryRoleFilters.map((role) => ({ value: role.value, label: role.label }))]}
         />
         <FilterDropdown
           value={statusFilter}
@@ -749,7 +762,7 @@ const EmployeeManagementPage = ({
                       <div className="text-xs font-medium text-text-secondary">{user.position || "—"}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex whitespace-nowrap rounded-full border border-primary/10 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">{roleLabel(user.role, user.position, adminRoleMode)}</span>
+                      <span className="inline-flex whitespace-nowrap rounded-full border border-primary/10 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">{roleLabel(user.role)}</span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-text-secondary">{user.phone || "—"}</td>
                     <td className="px-4 py-3">
@@ -777,7 +790,7 @@ const EmployeeManagementPage = ({
           </div>
         ) : (
           <div className="p-12 text-center text-sm font-medium text-text-secondary">
-            {users.length ? "No users match the selected search and filters." : "No users found."}
+            {directoryUsers.length ? "No users match the selected search and filters." : "No users found."}
           </div>
         )}
       </div>
@@ -984,11 +997,11 @@ const EmployeeManagementPage = ({
                       : field === "technicalReporting"
                       ? [
                           { value: "", label: "Select Technical Authority" },
-                          ...technicalAuthorities.map((user) => ({ value: user._id, label: `${user.name} — ${user.position || roleLabel(user.role, user.position, adminRoleMode)}` })),
+                          ...technicalAuthorities.map((user) => ({ value: user._id, label: `${user.name} — ${roleLabel(user.role)}` })),
                         ]
                       : [
                           { value: "", label: reportingManagers.length ? `Select ${reportingFieldLabels[field]}` : "No eligible employees available" },
-                          ...reportingManagers.map((user) => ({ value: user._id, label: `${user.name} — ${user.position || roleLabel(user.role, user.position, adminRoleMode)}` })),
+                          ...reportingManagers.map((user) => ({ value: user._id, label: `${user.name} — ${roleLabel(user.role)}` })),
                         ];
 
                     return (

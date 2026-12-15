@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-toastify";
 import { User, Upload, CheckCircle2, XCircle, Eye, Download, Phone, MapPin, Briefcase, Calendar as CalendarIcon, ShieldCheck, Mail, Building, Landmark, FileText, Camera, ArrowRight } from "lucide-react";
 import DatePicker from "../../components/DatePicker";
 import AdminSelect from "../../components/AdminSelect";
+import { shouldShowTechnicalReporting } from "../../utils/profileReporting";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 
@@ -122,7 +123,7 @@ const Profile = () => {
 
   if (loading) return (
     <div className="flex justify-center items-center h-screen">
-      <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }} className="w-12 h-12 border-4 border-primary/10 border-t-primary rounded-full" />
+      <Motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }} className="w-12 h-12 border-4 border-primary/10 border-t-primary rounded-full" />
     </div>
   );
 
@@ -232,7 +233,7 @@ const Profile = () => {
 
       {/* Tab Panels */}
       <AnimatePresence mode="wait">
-        <motion.div
+        <Motion.div
           key={activeTab}
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -310,7 +311,7 @@ const Profile = () => {
                   <div className="space-y-5">
                     {[
                       { label: "Executive Head", person: profile?.reportingManager, role: "Primary Approver" },
-                      { label: "Technical Lead", person: profile?.technicalReporting, role: "Functional Lead" },
+                      ...(shouldShowTechnicalReporting(profile) ? [{ label: "Technical Lead", person: profile?.technicalReporting, role: "Functional Lead" }] : []),
                       { label: "Compliance Admin", person: profile?.administrativeReporting, role: "Compliance Controller" }
                     ].map((chain, i) => (
                       <div key={i} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
@@ -538,7 +539,7 @@ const Profile = () => {
               </form>
             </div>
           )}
-        </motion.div>
+        </Motion.div>
       </AnimatePresence>
     </div>
   );

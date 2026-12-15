@@ -1,5 +1,5 @@
 import React from "react";
-import { useMotionTemplate, useMotionValue } from "framer-motion";
+import { motion as Motion, useMotionTemplate, useMotionValue } from "framer-motion";
 import { Clock, Calendar, CheckSquare, ListTodo, IndianRupee, CreditCard } from "lucide-react";
 
 // Feature Card with Spotlight Hover Effect
@@ -14,12 +14,12 @@ const FeatureCard = ({ title, desc, icon, badge, children }) => {
   }
 
   return (
-    <motion.div
+    <Motion.div
       onMouseMove={handleMouseMove}
       className="group relative rounded-3xl border border-gray-200 bg-white p-8 shadow-lg shadow-black/5 overflow-hidden flex flex-col justify-between min-h-[350px]"
     >
       {/* Background Spotlight Glow */}
-      <motion.div
+      <Motion.div
         className="pointer-events-none absolute -inset-px rounded-3xl opacity-0 group-hover:opacity-100 transition duration-300"
         style={{
           background: useMotionTemplate`
@@ -56,7 +56,7 @@ const FeatureCard = ({ title, desc, icon, badge, children }) => {
       <div className="mt-auto pt-4 border-t border-gray-100">
         {children}
       </div>
-    </motion.div>
+    </Motion.div>
   );
 };
 
@@ -84,15 +84,15 @@ const Features = () => {
       <div className="max-w-7xl mx-auto px-6 relative z-10">
         {/* Section Heading */}
         <div className="text-center mb-16 space-y-4">
-          <motion.p
+          <Motion.p
             initial={{ opacity: 0, y: 10 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-xs uppercase tracking-widest font-black text-primary"
           >
             All-In-One SaaS Suite
-          </motion.p>
-          <motion.h2
+          </Motion.p>
+          <Motion.h2
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -100,8 +100,8 @@ const Features = () => {
             className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 max-w-2xl mx-auto leading-tight"
           >
             Built for Teams That Value <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Accuracy & Speed</span>
-          </motion.h2>
-          <motion.p
+          </Motion.h2>
+          <Motion.p
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -109,11 +109,11 @@ const Features = () => {
             className="text-sm md:text-base text-slate-500 max-w-xl mx-auto leading-relaxed font-medium"
           >
             From attendance and tracking to payroll automation — manage your complete digital workspace centrally.
-          </motion.p>
+          </Motion.p>
         </div>
 
         {/* Feature Grid */}
-        <motion.div
+        <Motion.div
           variants={containerVariants}
           initial="hidden"
           whileInView="visible"
@@ -121,7 +121,7 @@ const Features = () => {
           className="grid grid-cols-1 md:grid-cols-3 gap-8"
         >
           {/* Smart Attendance Card */}
-          <motion.div variants={cardVariants}>
+          <Motion.div variants={cardVariants}>
             <FeatureCard
               title="Smart Attendance"
               desc="Accurate log management with instant check-ins, geotag verification, and auto-computed report slips."
@@ -143,10 +143,10 @@ const Features = () => {
                 </div>
               </div>
             </FeatureCard>
-          </motion.div>
+          </Motion.div>
 
           {/* Task Board Card */}
-          <motion.div variants={cardVariants}>
+          <Motion.div variants={cardVariants}>
             <FeatureCard
               title="Project & Task Board"
               desc="Assign tasks, prioritize workflows, track execution status, and review milestones effortlessly."
@@ -164,10 +164,10 @@ const Features = () => {
                 ))}
               </div>
             </FeatureCard>
-          </motion.div>
+          </Motion.div>
 
           {/* Payroll Automation Card */}
-          <motion.div variants={cardVariants}>
+          <Motion.div variants={cardVariants}>
             <FeatureCard
               title="Payroll Automation"
               desc="Calculate gross payouts, verify deductions, and export professional PDF pay stubs seamlessly."
@@ -189,8 +189,8 @@ const Features = () => {
                 </button>
               </div>
             </FeatureCard>
-          </motion.div>
-        </motion.div>
+          </Motion.div>
+        </Motion.div>
       </div>
     </section>
   );

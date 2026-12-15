@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useState, useEffect } from "react";
 import { Users, Shield, ArrowUpRight, Search, Filter } from "lucide-react";
 
@@ -66,7 +67,7 @@ const LeaderTeamsPage = () => {
       ) : teams.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {teams.map((team, i) => (
-            <motion.div
+            <Motion.div
               key={team._id || i}
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -99,7 +100,7 @@ const LeaderTeamsPage = () => {
                 <span className="text-[10px] font-black text-secondary/30 uppercase tracking-widest">Active</span>
                 <button className="p-2 text-primary hover:bg-primary/5 rounded-xl transition-all"><ArrowUpRight size={18} /></button>
               </div>
-            </motion.div>
+            </Motion.div>
           ))}
         </div>
       ) : (

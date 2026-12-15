@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useState, useEffect } from "react";
 import { FolderKanban, Calendar, Users, BarChart3, Clock, ArrowRight, MoreVertical, Layers } from "lucide-react";
 
@@ -67,7 +68,7 @@ const Projects = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
         {projects.length > 0 ? projects.map((p, i) => (
-          <motion.div
+          <Motion.div
             key={p._id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -99,7 +100,7 @@ const Projects = () => {
                   <span className="text-primary font-black">{p.completion}%</span>
                 </div>
                 <div className="h-3 bg-gray-50 rounded-full overflow-hidden border border-gray-200">
-                  <motion.div 
+                  <Motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${p.completion}%` }}
                     transition={{ duration: 1, delay: 0.5 }}
@@ -139,7 +140,7 @@ const Projects = () => {
                 </button>
               </div>
             </div>
-          </motion.div>
+          </Motion.div>
         )) : (
           <div className="col-span-full py-20 bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200 flex flex-col items-center justify-center text-center">
             <div className="p-6 bg-white rounded-full shadow-xl mb-4 text-secondary/20"><FolderKanban size={48} /></div>

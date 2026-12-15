@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React, { useState, useEffect } from "react";
 import { Briefcase, Layers, Calendar, UserCheck, ArrowUpRight, Search, Filter } from "lucide-react";
 
@@ -66,7 +67,7 @@ const LeaderProjectsPage = () => {
       ) : projects.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {projects.map((p, i) => (
-            <motion.div
+            <Motion.div
               key={p._id || i}
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -94,7 +95,7 @@ const LeaderProjectsPage = () => {
                     <span className="text-[10px] font-black text-primary uppercase tracking-widest">{p.completion || 0}%</span>
                   </div>
                   <div className="h-2 bg-gray-50 rounded-full overflow-hidden">
-                    <motion.div initial={{ width: 0 }} animate={{ width: `${p.completion || 0}%` }} className="h-full bg-primary rounded-full shadow-[0_0_10px_rgba(18,99,126,0.3)]" />
+                    <Motion.div initial={{ width: 0 }} animate={{ width: `${p.completion || 0}%` }} className="h-full bg-primary rounded-full shadow-[0_0_10px_rgba(18,99,126,0.3)]" />
                   </div>
                 </div>
 
@@ -121,7 +122,7 @@ const LeaderProjectsPage = () => {
                 </div>
                 <button className="p-2 text-primary hover:bg-primary/5 rounded-xl transition-all"><ArrowUpRight size={18} /></button>
               </div>
-            </motion.div>
+            </Motion.div>
           ))}
         </div>
       ) : (

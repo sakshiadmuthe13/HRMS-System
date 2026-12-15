@@ -1,3 +1,4 @@
+import { motion as Motion } from "framer-motion";
 import React from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -12,7 +13,7 @@ const markerIcon = new L.Icon({
 });
 
 const ContactCard = ({ icon: _Icon, title, content, children, delay }) => (
-  <motion.div
+  <Motion.div
     initial={{ opacity: 0, y: 20 }}
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true }}
@@ -28,7 +29,7 @@ const ContactCard = ({ icon: _Icon, title, content, children, delay }) => (
       {content && <p className="text-slate-550 font-semibold text-sm leading-relaxed">{content}</p>}
       {children}
     </div>
-  </motion.div>
+  </Motion.div>
 );
 
 const Contact = () => {
@@ -70,7 +71,7 @@ const Contact = () => {
           </div>
 
           {/* Column 2: Leaflet Map Container */}
-          <motion.div 
+          <Motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
@@ -94,7 +95,7 @@ const Contact = () => {
                 </Marker>
               </MapContainer>
             </div>
-          </motion.div>
+          </Motion.div>
 
           {/* Column 3: Business and Location */}
           <div className="flex flex-col gap-6">

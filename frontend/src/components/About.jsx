@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useInView } from "framer-motion";
+import { motion as Motion, useInView } from "framer-motion";
 import { Award, Briefcase, Users, Flame } from "lucide-react";
 
 // CountUp component to animate metrics numbers
-const CountUp = ({ to, label }) => {
+const CountUp = ({ to, label, icon }) => {
   const [count, setCount] = useState(0);
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
@@ -34,7 +34,7 @@ const CountUp = ({ to, label }) => {
       className="flex-1 min-h-[148px] rounded-3xl border border-gray-200 bg-white px-6 py-7 shadow-sm flex flex-col items-center justify-center gap-3 text-center"
     >
       <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-        <Icon size={20} />
+        {React.createElement(icon, { size: 20 })}
       </div>
       <div className="space-y-0.5">
         <div className="text-3xl font-black text-slate-900 leading-none">
@@ -56,7 +56,7 @@ const About = () => {
     >
       <div className="max-w-5xl mx-auto w-full">
         {/* Title */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -67,12 +67,12 @@ const About = () => {
           <h2 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-none">
             About <span className="text-primary inline-block">QiroTech Innovation</span>
           </h2>
-        </motion.div>
+        </Motion.div>
 
         {/* Content Grid */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch">
           {/* Left Block: Company Description */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, x: -30 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
@@ -88,10 +88,10 @@ const About = () => {
               Driven by a culture of creativity, precision, and
               passion, we transform ideas into exceptional digital experiences.
             </p>
-          </motion.div>
+          </Motion.div>
 
           {/* Right Block: Capabilities and Metrics */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, x: 30 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
@@ -111,7 +111,7 @@ const About = () => {
                 <CountUp to="50" label="Clients Served" icon={Users} />
               </div>
             </div>
-          </motion.div>
+          </Motion.div>
         </div>
       </div>
     </section>

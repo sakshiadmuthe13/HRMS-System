@@ -78,7 +78,11 @@ export const getDashboard = async (req, res) => {
 export const getMyProfile = async (req, res) => {
   try {
     const userId = req.user._id;
-    const user = await User.findById(userId).select("-password");
+    const user = await User.findById(userId)
+      .select("-password")
+      .populate("reportingManager", "name email role position")
+      .populate("technicalReporting", "name email role position")
+      .populate("administrativeReporting", "name email role position");
     if (!user) return res.status(404).json({ message: "User not found" });
     res.status(200).json(user);
   } catch (error) {
@@ -112,7 +116,11 @@ export const updateMyProfile = async (req, res) => {
       });
     }
 
-    const user = await User.findByIdAndUpdate(userId, updates, { new: true }).select("-password");
+    const user = await User.findByIdAndUpdate(userId, updates, { new: true })
+      .select("-password")
+      .populate("reportingManager", "name email role position")
+      .populate("technicalReporting", "name email role position")
+      .populate("administrativeReporting", "name email role position");
     if (!user) return res.status(404).json({ message: "User not found" });
     await notifyProfileDocumentUpload(user, req.uploadedUrls);
     res.status(200).json({ message: "Profile updated successfully", user });

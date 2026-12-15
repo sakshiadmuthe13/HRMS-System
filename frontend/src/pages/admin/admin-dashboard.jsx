@@ -9,7 +9,6 @@ import SalaryPage from "../hr/HRSalaryPage";
 import HRGenerateLetterPage from "../hr/HRGenerateLetterPage";
 import HRHiringPage from "../hr/HRHiringPage";
 import HRProfilePage from "../hr/HRProfilePage";
-import HRManageAttendancePage from "../hr/HRManageAttendancePage";
 import ProfileVerificationPage from "./ProfileVerificationPage";
 import TeamsPage from "./TeamsPage";
 import ProjectsPage from "./ProjectsPage";
@@ -93,7 +92,6 @@ const MANAGER_TABS = [
   "Dashboard",
   "Attendance",
   "Employee Management",
-  "Employee Attendance",
   "Work Activity Logs",
   "Salary",
   "Leave Management",
@@ -481,11 +479,10 @@ const AdminDashboard = ({ managerMode = false }) => {
           )}
 
           {/* Employee Management is the visual reference; scope the shared module styling to the remaining Admin tabs. */}
-          {active === "Employee Management" && <EmployeeManagementPage adminRoleMode adminPanelMode initialFilters={dashboardFilter} />}
+          {active === "Employee Management" && <EmployeeManagementPage adminRoleMode adminPanelMode showManagerInDirectory={!managerMode} initialFilters={dashboardFilter} />}
           {active !== "Dashboard" && active !== "Employee Management" && (
             <AdminModuleScope>
               {active === "Attendance" && <AttendancePage hideSubtitle initialStatus={dashboardFilter.attendanceStatus} />}
-              {managerMode && active === "Employee Attendance" && <HRManageAttendancePage hideSubtitle />}
               {active === "Holiday Calendar" && <AdminHolidayCalendar />}
               {(active === "Leaves" || (managerMode && active === "Leave Management")) && (
                 <LeavesPage hideSubtitle initialStatus={dashboardFilter.leaveStatus} initialDate={dashboardFilter.date} />
@@ -502,7 +499,7 @@ const AdminDashboard = ({ managerMode = false }) => {
                   initialDocumentType={dashboardFilter.verificationDocumentType}
                 />
               )}
-              {managerMode && active === "Profile" && <HRProfilePage profileApiPrefix="/admin/profile" />}
+              {managerMode && active === "Profile" && <HRProfilePage profileApiPrefix="/admin/profile" hideOrganizationHierarchy />}
               {active === "Reports" && <ReportsPage />}
               {active === "Hiring & Vacancies" && <VacancyManagementPage readOnly={isAdminViewOnly} hideSubtitle />}
               {active === "Generate Letter" && <HRGenerateLetterPage hideSubtitle />}

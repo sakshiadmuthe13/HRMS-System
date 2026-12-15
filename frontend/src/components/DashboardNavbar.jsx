@@ -4,17 +4,23 @@ import NotificationDropdown from "./NotificationDropdown";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 
-const getNavbarDesignation = (user, fallbackRole = "") => {
-  const role = String(user?.role || fallbackRole || "").trim().toLowerCase();
-  const position = String(user?.position || user?.designation || "").trim();
+const getNavbarRoleLabel = (user, fallbackRole = "") => {
+  const role = String(user?.role || fallbackRole || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 
-  if (role === "admin") return "Admin";
-  if (role === "manager") return "Manager";
-  if (role === "hr" || position.toUpperCase() === "HR") return "HR";
-  if (position) return position;
-  if (role === "leader") return "Leader";
-  if (role === "employee") return "Employee";
-  return "";
+  const roleLabels = {
+    admin: "Admin",
+    manager: "Manager",
+    team_lead: "Team Lead",
+    tech_lead: "Tech Lead",
+    leader: "Leader",
+    hr: "HR",
+    employee: "Employee",
+  };
+
+  return roleLabels[role] || "";
 };
 
 const DashboardNavbar = ({
@@ -136,7 +142,7 @@ const DashboardNavbar = ({
     }
   })();
   const profileEmail = profile?.email || storedEmail;
-  const designationLabel = getNavbarDesignation(profile, currentRole);
+  const roleLabel = getNavbarRoleLabel(profile, currentRole);
   const showMyProfileOption = currentRole !== "admin" && typeof onProfileClick === "function";
 
   return (
@@ -205,15 +211,15 @@ const DashboardNavbar = ({
                 )}
               </div>
 
-              {/* Name, Designation Badge and Email */}
+              {/* Name, System Role Badge and Email */}
               <div className="hidden sm:flex flex-col text-left min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm font-extrabold text-text leading-tight truncate">
                     {profileName}
                   </span>
-                  {designationLabel && (
+                  {roleLabel && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide admin-teal-badge border border-primary/15 whitespace-nowrap shrink-0">
-                      {designationLabel}
+                      {roleLabel}
                     </span>
                   )}
                 </div>
@@ -239,9 +245,9 @@ const DashboardNavbar = ({
                 <div className="sm:hidden px-3.5 py-2 border-b border-border">
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-extrabold text-text truncate">{profileName}</span>
-                    {designationLabel && (
+                    {roleLabel && (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold admin-teal-badge border border-primary/15 whitespace-nowrap shrink-0">
-                        {designationLabel}
+                        {roleLabel}
                       </span>
                     )}
                   </div>

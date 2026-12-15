@@ -1,6 +1,6 @@
 // src/pages/Home.jsx
 import React from "react";
-import { useScroll, useSpring } from "framer-motion";
+import { motion as Motion, useScroll, useSpring } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Hero from "../components/Hero";
 import Features from "../components/Features";
@@ -21,7 +21,7 @@ const Home = () => {
   return (
     <div className="bg-slate-50 text-slate-850 selection:bg-primary selection:text-white min-h-screen relative">
       {/* Scroll Progress Bar */}
-      <motion.div
+      <Motion.div
         className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary to-secondary origin-left z-50"
         style={{ scaleX }}
       />
@@ -48,13 +48,13 @@ const Home = () => {
 
           <div className="md:col-span-6 flex flex-col sm:flex-row items-start sm:items-center justify-end gap-4">
             <Link to="/login">
-              <motion.button
+              <Motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="bg-primary hover:bg-secondary text-white px-8 py-3.5 rounded-2xl font-extrabold shadow-lg shadow-primary/20 transition-colors"
               >
                 Get Started
-              </motion.button>
+              </Motion.button>
             </Link>
             
             <button
