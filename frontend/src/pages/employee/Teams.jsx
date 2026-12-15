@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import { Users, Crown, User, Shield, ArrowRight, UserCheck, Search, Layout, MoreHorizontal } from "lucide-react";
 
 import ProjectLogsModal from "../../components/ProjectLogsModal";
@@ -17,7 +16,7 @@ const fetchJson = async (path, opts = {}) => {
   });
   if (!res.ok) {
     let text = await res.text();
-    try { text = JSON.parse(text); } catch { }
+    try { text = JSON.parse(text); } catch { text = String(text); }
     throw new Error(text?.message || res.statusText || "API error");
   }
   const t = await res.text();

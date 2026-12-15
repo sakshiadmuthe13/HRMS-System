@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import { Briefcase, Layers, Calendar, UserCheck, ArrowUpRight, Search, Filter } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -15,7 +14,7 @@ const fetchJson = async (path, opts = {}) => {
   });
   if (!res.ok) {
     let text = await res.text();
-    try { text = JSON.parse(text); } catch { }
+    try { text = JSON.parse(text); } catch { text = String(text); }
     throw new Error(text?.message || res.statusText || "API error");
   }
   const t = await res.text();

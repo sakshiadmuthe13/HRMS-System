@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Bell, X, BellOff, Wifi, WifiOff } from "lucide-react";
-import { useNotifications } from "../contexts/NotificationContext";
+import { useNotifications } from "../contexts/useNotifications";
 
 // Helper to read/write dismissed IDs from sessionStorage
 const STORAGE_KEY = "dismissed_notification_ids";

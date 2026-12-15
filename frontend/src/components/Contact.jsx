@@ -2,7 +2,6 @@ import React from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { motion } from "framer-motion";
 import { Mail, Phone, MapPin, Briefcase } from "lucide-react";
 
 // Custom marker icon
@@ -12,7 +11,7 @@ const markerIcon = new L.Icon({
   iconAnchor: [17, 35],
 });
 
-const ContactCard = ({ icon: Icon, title, content, children, delay }) => (
+const ContactCard = ({ icon: _Icon, title, content, children, delay }) => (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
     whileInView={{ opacity: 1, y: 0 }}
@@ -22,7 +21,7 @@ const ContactCard = ({ icon: Icon, title, content, children, delay }) => (
     className="p-8 rounded-3xl bg-slate-50 border border-gray-200/60 shadow-sm transition-all duration-355 flex flex-col items-start gap-4"
   >
     <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-      <Icon size={22} />
+      {React.createElement(_Icon, { size: 22 })}
     </div>
     <div>
       <h3 className="text-xl font-bold text-slate-800 mb-2">{title}</h3>

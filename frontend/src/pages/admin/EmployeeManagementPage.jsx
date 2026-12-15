@@ -54,7 +54,7 @@ const ADMIN_USER_ROLE_FILTERS = [
   { value: "employee", label: "Employee" },
 ];
 
-const ROLE_POSITIONS = { admin: "Admin", manager: "Manager" };
+const ROLE_POSITIONS = { admin: "Admin", manager: "Manager", hr: "HR" };
 const POSITIONS_WITHOUT_TECHNICAL_REPORTING = new Set(["Team Lead", "Tech Lead", "BA", "HR"]);
 const REPORTING_ROLES = new Set(["admin", "manager", "hr", "leader", "team_lead", "tech_lead"]);
 
@@ -506,7 +506,7 @@ const EmployeeManagementPage = ({
           ...(adminPanelMode ? { reportingManager: "", administrativeReporting: "", technicalReporting: "" } : {}),
         };
       }
-      if (role === "manager") {
+      if (role === "manager" || role === "hr") {
         return {
           ...current,
           role,

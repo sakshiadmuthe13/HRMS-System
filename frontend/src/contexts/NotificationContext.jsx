@@ -1,13 +1,10 @@
-import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import { io } from "socket.io-client";
 import axios from "axios";
+import NotificationContext from "./notificationContextInstance";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 const SOCKET_BASE = import.meta.env.VITE_SOCKET_BASE || API_BASE.replace(/\/api\/?$/, "");
-
-const NotificationContext = createContext();
-
-export const useNotifications = () => useContext(NotificationContext);
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -109,8 +106,7 @@ export const NotificationProvider = ({ children }) => {
   const registerSocket = useCallback((socket) => {
     const user = getUserPayload();
     if (!user || !socket) return;
-    socket.emit("register", { userId: user.id, role: user.role });
-    console.log(`🔌 Socket registered for user:${user.id} role:${user.role}`);
+    socket.emit("register", { token: user.token });
   }, []);
 
   // ── Handle an incoming notification ──────────────────────────────────────

@@ -23,13 +23,16 @@
     "express": "^5.1.0",
     "imagekit": "^6.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.19.0",
+    "mongoose": "^9.13.5",
     "multer": "^2.0.2",
     "node-cron": "^4.2.1",
-    "nodemailer": "^7.0.9",
+    "nodemailer": "^10.6.7",
     "nodemon": "^3.1.10",
     "pdf-parse": "^2.4.5",
     "pdfkit": "^0.17.2",
     "socket.io": "^4.8.1"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

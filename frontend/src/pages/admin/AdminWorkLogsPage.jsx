@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import AdminSelect from "../../components/AdminSelect";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import { Clock, Calendar as CalendarIcon, User, CheckCircle2, RefreshCw, Link, Image, ExternalLink, X } from "lucide-react";
@@ -56,19 +56,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
   const apiPrefix = isLeader ? "/leader" : (role === "employee" ? "/employee" : (role === "hr" ? "/hr" : "/admin"));
   const employeeName = localStorage.getItem("name") || "Employee";
 
-  useEffect(() => {
-    if (role !== "employee") fetchEmployees();
-    if (role !== "hr") {
-      fetchProjects();
-      fetchMyTasks();
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchLogs();
-  }, [selectedDate, selectedUser]);
-
-  const fetchEmployees = async () => {
+  const fetchEmployees = useCallback(async () => {
     try {
       if (isLeader) {
         const teams = await fetchJson("/leader/teams");
@@ -93,9 +81,9 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
         setEmployees(Array.isArray(res) ? res : []);
       } catch (err) { console.error("Failed to fetch employees:", err); }
     }
-  };
+  }, [apiPrefix, isLeader, role]);
 
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       if (role === "employee") {
         const res = await fetchJson("/employee/projects");
@@ -115,9 +103,9 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
         setProjects(Array.isArray(res) ? res : []);
       } catch (err) { console.error("Failed to fetch projects:", err); }
     }
-  };
+  }, [apiPrefix, isLeader, role]);
 
-  const fetchMyTasks = async () => {
+  const fetchMyTasks = useCallback(async () => {
     try {
       const res = await fetchJson("/employee/tasks");
       setMyTasks(Array.isArray(res) ? res : []);
@@ -127,9 +115,9 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
         setMyTasks(Array.isArray(res) ? res : []);
       } catch (err) { console.error("Failed to fetch my tasks:", err); }
     }
-  };
+  }, []);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
       let url = `${apiPrefix}/work-logs?date=${selectedDate}`;
@@ -145,7 +133,19 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
     } finally {
       setLoading(false);
     }
-  };
+  }, [apiPrefix, selectedDate, selectedUser]);
+
+  useEffect(() => {
+    if (role !== "employee") fetchEmployees();
+    if (role !== "hr") {
+      fetchProjects();
+      fetchMyTasks();
+    }
+  }, [fetchEmployees, fetchMyTasks, fetchProjects, role]);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
 
   const handleAddLogSubmit = async (e) => {
     e.preventDefault();

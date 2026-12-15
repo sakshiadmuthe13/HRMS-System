@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import { FolderKanban, Calendar, Users, BarChart3, Clock, ArrowRight, MoreVertical, Layers } from "lucide-react";
 
 import ProjectLogsModal from "../../components/ProjectLogsModal";
@@ -17,21 +16,11 @@ const fetchJson = async (path, opts = {}) => {
   });
   if (!res.ok) {
     let text = await res.text();
-    try { text = JSON.parse(text); } catch { }
+    try { text = JSON.parse(text); } catch { text = String(text); }
     throw new Error(text?.message || res.statusText || "API error");
   }
   const t = await res.text();
   return t ? JSON.parse(t) : null;
-};
-
-const formatDateDMY = (date) => {
-  if (!date) return "";
-  const d = new Date(date);
-  if (isNaN(d)) return "";
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
 };
 
 const getInitials = (name) => {

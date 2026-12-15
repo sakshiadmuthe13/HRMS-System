@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { clearCurrentDashboardFilter } from "../../utils/dashboardNavigation";
 import AdminSelect from "../../components/AdminSelect";
 import { motion as Motion, AnimatePresence } from "framer-motion";
@@ -119,10 +119,6 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
   const getTeamsPath = isLeader ? "/leader/all-teams" : "/admin/teams";
 
   useEffect(() => {
-    fetchData();
-  }, []);
-
-  useEffect(() => {
     setStatusFilter(initialStatus || "All");
   }, [initialStatus]);
 
@@ -132,7 +128,7 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
     return project.status === statusFilter;
   });
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const [proj, tms] = await Promise.all([
@@ -147,7 +143,11 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
     } finally {
       setLoading(false);
     }
-  };
+  }, [getProjectsPath, getTeamsPath]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleCreate = () => {
     setForm(emptyProject);

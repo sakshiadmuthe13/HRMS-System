@@ -42,10 +42,6 @@ const AdminSelect = (props) => {
     ...buttonProps
   } = props;
 
-  if (!isAdminModule || multiple) {
-    return <select {...props}>{children}</select>;
-  }
-
   const options = getOptionItems(children);
   const optionValues = options.map(getOptionValue);
   const isControlled = value !== undefined;
@@ -68,16 +64,16 @@ const AdminSelect = (props) => {
     .join(" ");
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!isAdminModule || multiple || !open) return undefined;
     const closeOnOutsidePointer = (event) => {
       if (!rootRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setOpen(false);
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
-  }, [open]);
+  }, [isAdminModule, multiple, open]);
 
   useLayoutEffect(() => {
-    if (!open) return undefined;
+    if (!isAdminModule || multiple || !open) return undefined;
     const updatePosition = () => {
       const trigger = triggerRef.current;
       if (!trigger) return;
@@ -106,12 +102,12 @@ const AdminSelect = (props) => {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open, options.length, placement]);
+  }, [isAdminModule, multiple, open, options.length, placement]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!isAdminModule || multiple || !open) return;
     document.getElementById(`${listId}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, listId, open]);
+  }, [activeIndex, isAdminModule, listId, multiple, open]);
 
   const moveActive = (start, direction) => {
     if (!options.length) return start;
@@ -168,6 +164,10 @@ const AdminSelect = (props) => {
       }
     }
   };
+
+  if (!isAdminModule || multiple) {
+    return <select {...props}>{children}</select>;
+  }
 
   return (
     <div ref={rootRef} className={`admin-custom-select ${layoutClassName}`} style={{ width: layoutClassName.includes("w-28") ? "7rem" : layoutClassName.includes("w-32") ? "8rem" : undefined }}>

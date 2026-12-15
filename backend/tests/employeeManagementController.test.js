@@ -58,11 +58,13 @@ test("validates department positions and system-role mappings", () => {
   assert.equal(admin.role, "admin");
 
   const hr = buildUserData(employeeInput({
-    department: "HR",
+    department: "",
     position: "HR",
     role: "hr",
   }));
   assert.equal(hr.role, "hr");
+  assert.equal(hr.position, "HR");
+  assert.equal(hr.department, undefined);
 
   assert.throws(
     () => buildUserData(employeeInput({ department: "Sales", position: "SDE1" })),

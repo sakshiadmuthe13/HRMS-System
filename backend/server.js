@@ -3,7 +3,6 @@ import express from "express";
 import cors from "cors";
 import { createServer } from "http";
 import { Server } from "socket.io";
-import jwt from "jsonwebtoken";
 import connectDB from "./config/db.js";
 import { errorHandler } from "./middleware/errorMiddleware.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -14,6 +13,7 @@ import hrRoutes from "./routes/hrRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import vacancyRoutes from "./routes/vacancyRoutes.js";
 import { startCelebrationJob } from "./utils/celebrationJob.js";
+import { getSocketIdentity } from "./utils/socketIdentity.js";
 
 const app = express();
 const configuredOrigins = (process.env.CLIENT_URLS || "http://localhost:5173")
@@ -63,26 +63,19 @@ app.use("/api/hr", hrRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/vacancies", vacancyRoutes);
 
-// Socket.io middleware: authenticate and assign userId/role from JWT
+// Socket.io middleware: only signed JWT claims can assign user and role rooms.
 io.use((socket, next) => {
-  try {
-    const token = socket.handshake.auth?.token || socket.handshake.query?.token;
-    if (!token) {
-      // Allow unauthenticated connections; they won't receive targeted notifications
-      socket.userId = null;
-      socket.userRole = null;
-      return next();
-    }
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    socket.userId = decoded.id;
-    socket.userRole = decoded.role;
-    next();
-  } catch (err) {
-    // Invalid token: allow connection anyway (client will register via event)
+  const token = socket.handshake.auth?.token || socket.handshake.query?.token;
+  if (!token) {
     socket.userId = null;
     socket.userRole = null;
-    next();
+    return next();
   }
+  const identity = getSocketIdentity(token);
+  if (!identity) return next(new Error("Unauthorized"));
+  socket.userId = identity.userId;
+  socket.userRole = identity.role;
+  return next();
 });
 
 io.on("connection", (socket) => {
@@ -97,18 +90,25 @@ io.on("connection", (socket) => {
     if (socket.userRole === "manager") socket.join("role:admin");
   }
 
-  // Allow client to explicitly register/re-register their room (e.g. after auth)
-  socket.on("register", ({ userId, role }) => {
-    if (userId) {
-      socket.join(`user:${userId}`);
-      socket.userId = userId;
+  // A socket that connected before login can register only with a signed token.
+  socket.on("register", (payload = {}) => {
+    const token = payload && typeof payload === "object" ? payload.token : null;
+    const identity = getSocketIdentity(token);
+    if (!identity) {
+      socket.emit("registration-error", { message: "Authentication required" });
+      return;
     }
-    if (role) {
-      socket.join(`role:${role}`);
-      if (role === "manager") socket.join("role:admin");
-      socket.userRole = role;
+
+    if (socket.userId && (socket.userId !== identity.userId || socket.userRole !== identity.role)) {
+      socket.leave(`user:${socket.userId}`);
+      socket.leave(`role:${socket.userRole}`);
+      if (socket.userRole === "manager") socket.leave("role:admin");
     }
-    console.log(`Socket ${socket.id} registered to user:${userId} role:${role}`);
+    socket.userId = identity.userId;
+    socket.userRole = identity.role;
+    socket.join(`user:${identity.userId}`);
+    socket.join(`role:${identity.role}`);
+    if (identity.role === "manager") socket.join("role:admin");
   });
 
   socket.on("disconnect", () => {

@@ -31,22 +31,30 @@ const removeDuplicateProfileUploadNotifications = (notifications) => {
   return uniqueNotifications;
 };
 
+const getNotificationRoles = (role) => role === "manager"
+  ? ["admin", "manager"]
+  : ["team_lead", "tech_lead"].includes(role)
+    ? ["leader", role]
+    : [role];
+
+const getNotificationAccessQuery = (user) => ({
+  $or: [
+    { recipient: user._id },
+    { role: { $in: getNotificationRoles(user.role) }, recipient: { $exists: false } },
+  ],
+});
+
+const isRequestingOwnNotifications = (userId, user) =>
+  String(userId) === String(user._id);
+
 // Get notifications for a user
 export const getNotifications = async (req, res) => {
   try {
     const { userId } = req.params;
-    const userRole = req.user.role;
-    const roles = userRole === "manager"
-      ? ["admin", "manager"]
-      : ["team_lead", "tech_lead"].includes(userRole)
-        ? ["leader", userRole]
-        : [userRole];
-    const notifications = await Notification.find({
-      $or: [
-        { recipient: userId },
-        { role: { $in: roles }, recipient: { $exists: false } }
-      ]
-    }).sort({ timestamp: -1 });
+    if (!isRequestingOwnNotifications(userId, req.user)) {
+      return res.status(403).json({ message: "You can only view your own notifications" });
+    }
+    const notifications = await Notification.find(getNotificationAccessQuery(req.user)).sort({ timestamp: -1 });
     res.status(200).json(removeDuplicateProfileUploadNotifications(notifications));
   } catch (error) {
     res.status(500).json({ message: "Error fetching notifications", error: error.message });
@@ -57,7 +65,12 @@ export const getNotifications = async (req, res) => {
 export const markAsRead = async (req, res) => {
   try {
     const { id } = req.params;
-    const notification = await Notification.findByIdAndUpdate(id, { readStatus: true }, { new: true });
+    const notification = await Notification.findOneAndUpdate(
+      { _id: id, ...getNotificationAccessQuery(req.user) },
+      { $set: { readStatus: true } },
+      { new: true }
+    );
+    if (!notification) return res.status(404).json({ message: "Notification not found" });
     res.status(200).json(notification);
   } catch (error) {
     res.status(500).json({ message: "Error marking notification as read", error: error.message });
@@ -68,19 +81,13 @@ export const markAsRead = async (req, res) => {
 export const markAllAsRead = async (req, res) => {
   try {
     const { userId } = req.params;
-    const userRole = req.user.role;
-    const roles = userRole === "manager"
-      ? ["admin", "manager"]
-      : ["team_lead", "tech_lead"].includes(userRole)
-        ? ["leader", userRole]
-        : [userRole];
+    if (!isRequestingOwnNotifications(userId, req.user)) {
+      return res.status(403).json({ message: "You can only update your own notifications" });
+    }
     await Notification.updateMany(
       {
         readStatus: false,
-        $or: [
-          { recipient: userId },
-          { role: { $in: roles }, recipient: { $exists: false } },
-        ],
+        ...getNotificationAccessQuery(req.user),
       },
       { readStatus: true }
     );

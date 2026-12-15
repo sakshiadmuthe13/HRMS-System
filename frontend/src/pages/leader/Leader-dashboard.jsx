@@ -85,7 +85,7 @@ const LeaderDashboardContent = () => {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
   const [attendancePeriod, setAttendancePeriod] = useState("daily");
-  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [departmentFilter] = useState("all");
   const [currentTime, setCurrentTime] = useState(() => new Date());
 
   useEffect(() => {

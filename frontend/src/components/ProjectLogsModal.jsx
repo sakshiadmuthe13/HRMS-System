@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import { Clock, Calendar, X, ExternalLink, Image, CheckCircle2, User, Layers, FileText } from "lucide-react";
 import ProfileAvatar from "./ProfileAvatar";
@@ -34,15 +34,7 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
   const role = localStorage.getItem("role") || "admin";
   const prefix = isLeaderRole({ role, position: localStorage.getItem("position") }) ? "/leader" : (role === "employee" ? "/employee" : "/admin");
 
-  useEffect(() => {
-    if (isOpen && project) {
-      fetchProjectLogs();
-    } else {
-      setLogs([]);
-    }
-  }, [isOpen, project]);
-
-  const fetchProjectLogs = async () => {
+  const fetchProjectLogs = useCallback(async () => {
     setLoading(true);
     try {
       const projId = project._id || project.id || project.projectId;
@@ -54,7 +46,12 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [prefix, project]);
+
+  useEffect(() => {
+    if (isOpen && project) fetchProjectLogs();
+    else setLogs([]);
+  }, [fetchProjectLogs, isOpen, project]);
 
   if (!isOpen || !project) return null;
 

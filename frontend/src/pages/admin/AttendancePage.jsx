@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import AdminSelect from "../../components/AdminSelect";
 import { CalendarCheck, Eye, X, Coffee, UserCheck, UserX, CalendarDays } from "lucide-react";
 
@@ -204,15 +204,11 @@ const AttendancePage = ({ hideSubtitle = false, splitLeadershipRoles = false, in
   };
 
   useEffect(() => {
-    search();
-  }, []);
-
-  useEffect(() => {
     const intervalId = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(intervalId);
   }, []);
 
-  const search = async () => {
+  const search = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -228,7 +224,11 @@ const AttendancePage = ({ hideSubtitle = false, splitLeadershipRoles = false, in
     } finally {
       setLoading(false);
     }
-  };
+  }, [date, isHr]);
+
+  useEffect(() => {
+    search();
+  }, [search]);
 
   return (
     <div className={`min-h-screen bg-background text-primary animate-fadeIn ${isHr ? "max-w-6xl mx-auto space-y-10" : ""}`}>

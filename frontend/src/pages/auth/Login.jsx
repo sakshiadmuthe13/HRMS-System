@@ -14,7 +14,7 @@ import {
   User,
   UserRound,
 } from "lucide-react";
-import { useNotifications } from "../../contexts/NotificationContext";
+import { useNotifications } from "../../contexts/useNotifications";
 import { getDashboardRoute } from "../../utils/roleRouting";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";

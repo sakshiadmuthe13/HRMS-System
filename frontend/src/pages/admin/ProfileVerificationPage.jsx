@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useState, useEffect, useRef } from "react";
 import { clearCurrentDashboardFilter } from "../../utils/dashboardNavigation";
 import { hrSystemRoleLabel } from "../../utils/hrSystemRoleLabel";
 import { motion as Motion, AnimatePresence } from "framer-motion";
@@ -60,10 +60,6 @@ const ProfileVerificationPage = ({
   };
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  useEffect(() => {
     setFilterStatus(initialStatus || "all");
   }, [initialStatus]);
 
@@ -79,7 +75,7 @@ const ProfileVerificationPage = ({
     }
   }, [initialDocumentType, selectedUser]);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       const token = localStorage.getItem("token");
       const requestOptions = { headers: { Authorization: `Bearer ${token}` } };
@@ -103,7 +99,11 @@ const ProfileVerificationPage = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [prefix, splitLeadershipRoles]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const verifyDocument = async (userId, documentType, verified, rejectionReason = "") => {
     setVerifying(true);

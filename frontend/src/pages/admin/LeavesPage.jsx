@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { clearCurrentDashboardFilter } from "../../utils/dashboardNavigation";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -48,10 +48,6 @@ const LeavesPage = ({ hideSubtitle = false, initialStatus = "", initialDate = ""
   const [dateFilter, setDateFilter] = useState(initialDate);
 
   useEffect(() => {
-    fetchAllLeaves();
-  }, []);
-
-  useEffect(() => {
     setStatusFilter(initialStatus || "");
     setDateFilter(initialDate || "");
   }, [initialStatus, initialDate]);
@@ -65,7 +61,7 @@ const LeavesPage = ({ hideSubtitle = false, initialStatus = "", initialDate = ""
     return matchesStatus && matchesDate;
   });
 
-  const fetchAllLeaves = async () => {
+  const fetchAllLeaves = useCallback(async () => {
     try {
       const endpoint = isHr ? "/hr/manage/leaves" : "/admin/leave/all";
       const res = await fetchJson(endpoint);
@@ -74,7 +70,11 @@ const LeavesPage = ({ hideSubtitle = false, initialStatus = "", initialDate = ""
       console.error(e);
       setModal({ show: true, type: "error", message: "Failed to fetch leaves." });
     }
-  };
+  }, [isHr]);
+
+  useEffect(() => {
+    fetchAllLeaves();
+  }, [fetchAllLeaves]);
 
   const handleAction = async (id, action, remarks = "") => {
     try {

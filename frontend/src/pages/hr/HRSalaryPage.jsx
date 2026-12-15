@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import AdminSelect from "../../components/AdminSelect";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Banknote, TrendingUp, Calculator, History, ShieldCheck, Info, FileText, Download, Printer, X, Edit3 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -116,7 +116,7 @@ const convertNumberToWords = (amount) => {
 
 const PayslipModal = ({ employee, month, year, data, onClose, logoBase64, paymentDate }) => {
   const printRef = useRef();
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isGenerating] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
   const formattedPayDate = paymentDate
@@ -592,12 +592,6 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
   }, [selected, selectedMonth, selectedYear, prefix]);
 
   useEffect(() => {
-    fetchUsers();
-    fetchSalaryHistory();
-    loadLogo();
-  }, []);
-
-  useEffect(() => {
     if (selected && selectedMonth && selectedYear && String(selectedYear).length === 4) {
       calculateSalaryDetails();
     } else {
@@ -609,7 +603,7 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
     setCreditSummary(null);
   }, [selected, selectedMonth, selectedYear, bonus]);
 
-  const loadLogo = async () => {
+  const loadLogo = useCallback(async () => {
     try {
       const res = await fetch('/full_logo.jpeg');
       if (res.ok) {
@@ -621,9 +615,9 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
     } catch (e) {
       console.error("Failed to load logo", e);
     }
-  };
+  }, []);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       const employees = await apiGet(`${prefix}/employees`);
       const leaders = await apiGet(`${prefix}/leaders`);
@@ -632,16 +626,22 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
     } catch (e) {
       console.error("Error fetching users:", e);
     }
-  };
+  }, [prefix]);
 
-  const fetchSalaryHistory = async () => {
+  const fetchSalaryHistory = useCallback(async () => {
     try {
       const history = await apiGet(`${prefix}/salary`);
       setSalaryHistory(history);
     } catch (e) {
       console.error("Error fetching salary history:", e);
     }
-  };
+  }, [prefix]);
+
+  useEffect(() => {
+    fetchUsers();
+    fetchSalaryHistory();
+    loadLogo();
+  }, [fetchSalaryHistory, fetchUsers, loadLogo]);
 
   const credit = async () => {
     if (!selected) return alert("Select a user");

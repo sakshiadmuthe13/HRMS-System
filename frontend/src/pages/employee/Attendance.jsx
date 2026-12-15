@@ -86,9 +86,9 @@ const Attendance = ({ initialStatus = "" }) => {
   const [statusFilter, setStatusFilter] = useState(initialStatus);
 
   const TZ = "Asia/Kolkata";
-  const toISTDate = (d) => d ? toZonedTime(new Date(d), TZ) : null;
-  const toISTDateKey = (d) => { const z = toISTDate(d); return z ? format(z, "yyyy-MM-dd") : null; };
-  const getTodayISTKey = () => toISTDateKey(new Date());
+  const toISTDate = useCallback((d) => d ? toZonedTime(new Date(d), TZ) : null, []);
+  const toISTDateKey = useCallback((d) => { const z = toISTDate(d); return z ? format(z, "yyyy-MM-dd") : null; }, [toISTDate]);
+  const getTodayISTKey = useCallback(() => toISTDateKey(new Date()), [toISTDateKey]);
 
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const currentYear = new Date().getFullYear();
@@ -107,7 +107,7 @@ const Attendance = ({ initialStatus = "" }) => {
       setCanCheckOut(false);
       setIsOnBreak(false);
     }
-  }, []);
+  }, [getTodayISTKey]);
 
   const fetchMonthAttendance = useCallback(async () => {
     const start = format(startOfMonth(calendarDate), "yyyy-MM-dd");
@@ -138,7 +138,7 @@ const Attendance = ({ initialStatus = "" }) => {
       });
       setLeaveMap(lMap);
     } catch (e) { console.error(e); }
-  }, [calendarDate]);
+  }, [calendarDate, toISTDateKey]);
 
   const fetchTodayCelebrations = useCallback(async () => {
     setCelebrationsLoading(true);

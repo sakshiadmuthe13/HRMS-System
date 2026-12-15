@@ -8,7 +8,7 @@ import {
   startOfMonth,
   subMonths,
 } from "date-fns";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Calendar as CalendarIcon, Plus, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "react-toastify";
 import DatePicker from "../../components/DatePicker";
@@ -45,13 +45,6 @@ const fetchJson = async (path, opts = {}) => {
 };
 
 const AdminHolidayCalendar = () => {
-  const convertYMDtoDMY = (ymd) => {
-    if (!ymd) return "";
-    const parts = ymd.split("-");
-    if (parts.length !== 3) return "";
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  };
-
   const convertDMYtoYMD = (dmy) => {
     if (!dmy) return "";
     const parts = dmy.split("/");
@@ -61,7 +54,7 @@ const AdminHolidayCalendar = () => {
 
   const [activeMonth, setActiveMonth] = useState(new Date());
   const [holidays, setHolidays] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [form, setForm] = useState({ date: "", description: "" });
   const [displayDate, setDisplayDate] = useState("");
   const [submitting, setSubmitting] = useState(false);

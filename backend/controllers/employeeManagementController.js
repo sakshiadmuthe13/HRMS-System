@@ -158,7 +158,7 @@ export const buildUserData = (body, previous = {}) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
     throw inputError("Enter a valid email address");
   }
-  const departmentOptional = ["admin", "manager"].includes(data.role);
+  const departmentOptional = ["admin", "manager", "hr"].includes(data.role);
   if (!departmentOptional && (!data.department || !Object.prototype.hasOwnProperty.call(DEPARTMENT_POSITIONS, data.department))) {
     throw inputError("Select a valid Department");
   }
@@ -166,7 +166,7 @@ export const buildUserData = (body, previous = {}) => {
     throw inputError("Select a valid System Role");
   }
 
-  const rolePosition = { admin: "Admin", manager: "Manager" }[data.role];
+  const rolePosition = { admin: "Admin", manager: "Manager", hr: "HR" }[data.role];
   if (rolePosition) {
     if (data.position !== rolePosition) {
       throw inputError(`${rolePosition} role must use the ${rolePosition} position`);

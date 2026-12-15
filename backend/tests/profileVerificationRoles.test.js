@@ -3,7 +3,7 @@ import test from "node:test";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 import { getEmployeesForVerification } from "../controllers/adminController.js";
-import { getNotifications } from "../controllers/notificationController.js";
+import { getNotifications, markAsRead, markAllAsRead } from "../controllers/notificationController.js";
 import { notifyProfileDocumentUpload } from "../utils/profileDocumentNotifications.js";
 import mongoose from "mongoose";
 
@@ -194,7 +194,7 @@ test("notification API suppresses duplicate profile upload messages in the same 
   };
 
   try {
-    await getNotifications({ params: { userId: "recipient-id" }, user: { role: "hr" } }, response);
+    await getNotifications({ params: { userId: "recipient-id" }, user: { _id: "recipient-id", role: "hr" } }, response);
   } finally {
     Notification.find = originalFind;
   }
@@ -229,7 +229,7 @@ test("notification API returns role-targeted profile uploads to both HR and admi
         },
       };
 
-      await getNotifications({ params: { userId: "recipient-id" }, user: { role } }, response);
+      await getNotifications({ params: { userId: "recipient-id" }, user: { _id: "recipient-id", role } }, response);
 
       assert.equal(response.statusCode, 200);
       assert.deepEqual(capturedQuery.$or[1].role.$in, [role]);
@@ -238,4 +238,72 @@ test("notification API returns role-targeted profile uploads to both HR and admi
   } finally {
     Notification.find = originalFind;
   }
+});
+
+test("notification API rejects attempts to read another user's notifications", async () => {
+  const originalFind = Notification.find;
+  let queryWasRun = false;
+  Notification.find = () => {
+    queryWasRun = true;
+    return { sort: async () => [] };
+  };
+  const response = {
+    statusCode: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+
+  try {
+    await getNotifications({ params: { userId: "other-user" }, user: { _id: "signed-in-user", role: "employee" } }, response);
+  } finally {
+    Notification.find = originalFind;
+  }
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(queryWasRun, false);
+});
+
+test("mark-as-read only updates a notification accessible to the signed-in user", async () => {
+  const originalFindOneAndUpdate = Notification.findOneAndUpdate;
+  let query;
+  Notification.findOneAndUpdate = async (filter) => {
+    query = filter;
+    return null;
+  };
+  const response = {
+    statusCode: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+
+  try {
+    await markAsRead({ params: { id: "notification-id" }, user: { _id: "signed-in-user", role: "employee" } }, response);
+  } finally {
+    Notification.findOneAndUpdate = originalFindOneAndUpdate;
+  }
+
+  assert.equal(response.statusCode, 404);
+  assert.equal(query._id, "notification-id");
+  assert.deepEqual(query.$or[0], { recipient: "signed-in-user" });
+  assert.deepEqual(query.$or[1], { role: { $in: ["employee"] }, recipient: { $exists: false } });
+});
+
+test("mark-all-as-read cannot target another user's notifications", async () => {
+  const originalUpdateMany = Notification.updateMany;
+  let queryWasRun = false;
+  Notification.updateMany = async () => { queryWasRun = true; };
+  const response = {
+    statusCode: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+
+  try {
+    await markAllAsRead({ params: { userId: "other-user" }, user: { _id: "signed-in-user", role: "employee" } }, response);
+  } finally {
+    Notification.updateMany = originalUpdateMany;
+  }
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(queryWasRun, false);
 });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, subMonths, addMonths, getDay } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { toast } from "react-toastify";
@@ -21,7 +21,7 @@ const fetchJson = async (path, opts = {}) => {
   });
   if (!res.ok) {
     let text = await res.text();
-    try { text = JSON.parse(text); } catch { }
+    try { text = JSON.parse(text); } catch { text = String(text); }
     throw new Error(text?.message || res.statusText || "API error");
   }
   const t = await res.text();
@@ -31,7 +31,7 @@ const fetchJson = async (path, opts = {}) => {
 const apiGet = (p) => fetchJson(p);
 const apiPost = (p, body) => fetchJson(p, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
-const CelebrationCard = ({ title, items, loading, emptyMessage, icon: Icon, iconColor }) => (
+const CelebrationCard = ({ title, items, loading, emptyMessage, icon: _Icon, iconColor }) => (
   <motion.div
     initial={{ opacity: 0, y: 10 }}
     animate={{ opacity: 1, y: 0 }}
@@ -39,7 +39,7 @@ const CelebrationCard = ({ title, items, loading, emptyMessage, icon: Icon, icon
   >
     {/* Card header */}
     <div className="flex items-center gap-2.5">
-      <Icon size={18} className={iconColor} />
+      {React.createElement(_Icon, { size: 18, className: iconColor })}
       <h3 className="text-xs font-bold uppercase tracking-wider text-text">{title}</h3>
     </div>
     {/* Card body */}
@@ -84,18 +84,17 @@ const HRAttendancePage = () => {
   const [canCheckIn, setCanCheckIn] = useState(true);
   const [canCheckOut, setCanCheckOut] = useState(false);
   const [isOnBreak, setIsOnBreak] = useState(false);
-  const [totalBreakMinutes, setTotalBreakMinutes] = useState(0);
   const [celebrations, setCelebrations] = useState({ birthdays: [], workAnniversaries: [], marriageAnniversaries: [] });
   const [celebrationsLoading, setCelebrationsLoading] = useState(false);
   const [breakModal, setBreakModal] = useState({ show: false, date: "", breaks: [], total: 0 });
 
   const TZ = "Asia/Kolkata";
-  const toISTDate = (d) => d ? toZonedTime(new Date(d), TZ) : null;
-  const toISTDateKey = (d) => {
+  const toISTDate = useCallback((d) => d ? toZonedTime(new Date(d), TZ) : null, []);
+  const toISTDateKey = useCallback((d) => {
     const zoned = toISTDate(d);
     return zoned ? format(zoned, "yyyy-MM-dd") : null;
-  };
-  const getTodayISTKey = () => toISTDateKey(new Date());
+  }, [toISTDate]);
+  const getTodayISTKey = useCallback(() => toISTDateKey(new Date()), [toISTDateKey]);
 
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const currentYear = new Date().getFullYear();
@@ -110,15 +109,13 @@ const HRAttendancePage = () => {
       setCanCheckIn(!hasIn);
       setCanCheckOut(hasIn && !hasOut);
       setIsOnBreak(!!res?.is_on_break);
-      setTotalBreakMinutes(res?.total_break_minutes || 0);
     } catch (e) {
       console.error(e);
       setCanCheckIn(true);
       setCanCheckOut(false);
       setIsOnBreak(false);
-      setTotalBreakMinutes(0);
     }
-  }, []);
+  }, [getTodayISTKey]);
 
   const fetchMonthAttendance = useCallback(async () => {
     const start = format(startOfMonth(calendarDate), "yyyy-MM-dd");
@@ -148,8 +145,8 @@ const HRAttendancePage = () => {
         while (cursor <= to) { const k = toISTDateKey(new Date(cursor)); if (k) lMap[k] = lv; cursor.setDate(cursor.getDate() + 1); }
       });
       setLeaveMap(lMap);
-    } catch (e) { console.error(e); }
-  }, [calendarDate]);
+    } catch (error) { console.error("Failed to load attendance calendar data:", error); }
+  }, [calendarDate, toISTDateKey]);
 
   const fetchTodayCelebrations = useCallback(async () => {
     setCelebrationsLoading(true);
@@ -169,7 +166,10 @@ const HRAttendancePage = () => {
         workAnniversaries: withRolePositions(data.workAnniversaries),
         marriageAnniversaries: withRolePositions(data.marriageAnniversaries),
       } : { birthdays: [], workAnniversaries: [], marriageAnniversaries: [] });
-    } catch { } finally { setCelebrationsLoading(false); }
+    } catch (error) {
+      console.error("Failed to load HR celebrations:", error);
+      setCelebrations({ birthdays: [], workAnniversaries: [], marriageAnniversaries: [] });
+    } finally { setCelebrationsLoading(false); }
   }, []);
 
   useEffect(() => {

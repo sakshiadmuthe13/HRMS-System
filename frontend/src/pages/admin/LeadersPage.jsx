@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Users, UserPlus, Eye, Edit2, Trash2, Mail, Phone, MapPin, Briefcase, IndianRupee, X, Save, AlertTriangle, Calendar, Award, UserCheck } from "lucide-react";
 import DatePicker from "../../components/DatePicker";
 import ProfileAvatar from "../../components/ProfileAvatar";

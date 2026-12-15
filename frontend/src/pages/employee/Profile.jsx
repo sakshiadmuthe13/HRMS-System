@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { toast } from "react-toastify";
 import { User, Upload, CheckCircle2, XCircle, Eye, Phone, MapPin, Briefcase, Calendar as CalendarIcon, ShieldCheck, Mail, Building, Landmark, FileText, Camera, ArrowRight } from "lucide-react";
 import DatePicker from "../../components/DatePicker";
@@ -18,7 +18,7 @@ const fetchJson = async (path, opts = {}) => {
   });
   if (!res.ok) {
     let text = await res.text();
-    try { text = JSON.parse(text); } catch { }
+    try { text = JSON.parse(text); } catch { text = String(text); }
     throw new Error(text?.message || res.statusText || "API error");
   }
   const t = await res.text();
@@ -98,7 +98,7 @@ const Profile = () => {
         isMarried: !!response.isMarried,
         marriageAnniversary: response.marriageAnniversary ? formatDateDMY(response.marriageAnniversary) : "",
       });
-    } catch (error) { toast.error("Failed to fetch profile"); }
+    } catch { toast.error("Failed to fetch profile"); }
     finally { setLoading(false); }
   };
 
@@ -142,7 +142,7 @@ const Profile = () => {
         setProfile(result.user);
         setFiles(Object.keys(files).reduce((acc, k) => ({ ...acc, [k]: null }), {}));
       } else { toast.error(result.message); }
-    } catch (error) { toast.error("Update failed"); }
+    } catch { toast.error("Update failed"); }
     finally { setUploading(false); }
   };
 

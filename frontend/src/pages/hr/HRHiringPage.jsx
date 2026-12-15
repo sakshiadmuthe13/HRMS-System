@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import AdminSelect from "../../components/AdminSelect";
 import DashboardKpiGrid from "../../components/dashboard/DashboardKpiGrid";
 import { format } from "date-fns";
@@ -154,11 +154,7 @@ export default function HRHiringPage({ hideSubtitle = false }) {
     });
   };
 
-  useEffect(() => {
-    fetchCandidatesAndVacancies();
-  }, []);
-
-  const fetchCandidatesAndVacancies = async () => {
+  const fetchCandidatesAndVacancies = useCallback(async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
@@ -191,7 +187,11 @@ export default function HRHiringPage({ hideSubtitle = false }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [prefix]);
+
+  useEffect(() => {
+    fetchCandidatesAndVacancies();
+  }, [fetchCandidatesAndVacancies]);
 
   // --- DERIVED DATA ---
   const filteredCandidates = candidates.filter(c => {

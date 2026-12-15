@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { motion, useMotionTemplate, useMotionValue } from "framer-motion";
+import React from "react";
+import { useMotionTemplate, useMotionValue } from "framer-motion";
 import { Clock, Calendar, CheckSquare, ListTodo, IndianRupee, CreditCard } from "lucide-react";
 
 // Feature Card with Spotlight Hover Effect

@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef } from "react";
-import { motion, useInView } from "framer-motion";
+import { useInView } from "framer-motion";
 import { Award, Briefcase, Users, Flame } from "lucide-react";
 
 // CountUp component to animate metrics numbers
-const CountUp = ({ to, label, icon: Icon }) => {
+const CountUp = ({ to, label }) => {
   const [count, setCount] = useState(0);
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
