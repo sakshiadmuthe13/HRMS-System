@@ -50,6 +50,7 @@ const emptyForm = { name: "", leader: "", members: [] };
 
 const TeamsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false }) => {
   const [teams, setTeams] = useState([]);
+  const [availableProjects, setAvailableProjects] = useState([]);
   const [leaders, setLeaders] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -72,12 +73,14 @@ const TeamsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false })
   const loadData = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [teamsData, leadersData, employeesData] = await Promise.all([
+      const [teamsData, leadersData, employeesData, projectsData] = await Promise.all([
         apiGet(getTeamsPath),
         isLeader ? Promise.resolve([]) : apiGet(getLeadersPath),
         apiGet(getEmployeesPath),
+        isLeader ? Promise.resolve([]) : apiGet("/admin/projects"),
       ]);
       setTeams(teamsData || []);
+      setAvailableProjects(projectsData || []);
       setLeaders(leadersData || []);
       setEmployees(employeesData || []);
     } catch (err) {
@@ -113,6 +116,23 @@ const TeamsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false })
     setError("");
     setIsEmployeeDropdownOpen(false);
     setIsModalOpen(true);
+  };
+
+  const openTeamProjectLogs = (team) => {
+    const teamId = String(team._id);
+    const teamProjectIds = new Set(
+      (team.projects || []).map((assignedProject) =>
+        String(typeof assignedProject === "object" ? assignedProject?._id : assignedProject)
+      )
+    );
+    const teamProjects = availableProjects.filter((project) => {
+      const assignedTeamIds = (project.assignedTeams || []).map((assignedTeam) =>
+        String(typeof assignedTeam === "object" ? assignedTeam?._id : assignedTeam)
+      );
+      return teamProjectIds.has(String(project._id)) || assignedTeamIds.includes(teamId);
+    });
+
+    setSelectedProject({ name: team.name, projects: teamProjects, isTeamLogs: true });
   };
 
   const handleSave = async () => {
@@ -237,7 +257,7 @@ const TeamsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false })
                   <th className="px-4 py-3.5 font-bold text-secondary uppercase tracking-widest text-xs">Team Name</th>
                   <th className="px-4 py-3.5 font-bold text-secondary uppercase tracking-widest text-xs">Team Lead</th>
                   <th className="px-4 py-3.5 font-bold text-secondary uppercase tracking-widest text-xs hidden md:table-cell">Members</th>
-                  <th className="px-4 py-3.5 font-bold text-secondary uppercase tracking-widest text-xs text-center">Actions</th>
+                  <th className="px-4 py-3.5 font-bold text-secondary uppercase tracking-widest text-xs">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -266,13 +286,15 @@ const TeamsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false })
                       </div>
                     </td>
                     <td className="px-4 py-4 align-middle">
-                      <div className="flex flex-wrap items-center justify-center gap-2">
-                        <button 
-                          onClick={() => setSelectedProject({ _id: team._id || team.project?._id, name: team.name })}
-                          className="px-3 py-1.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-xs flex items-center gap-1 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
-                        >
-                          <CheckCircle2 size={13} /> Project Logs
-                        </button>
+                      <div className="flex flex-wrap items-center justify-start gap-2">
+                        {!isLeader && (
+                          <button
+                            onClick={() => openTeamProjectLogs(team)}
+                            className="px-3 py-1.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-xs flex items-center gap-1 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                          >
+                            <CheckCircle2 size={13} /> Project Logs
+                          </button>
+                        )}
                         {!readOnly && (
                           <>
                             <button onClick={() => handleEdit(team)} className="p-2 bg-primary/10 text-primary rounded-xl hover:bg-primary hover:text-white transition-all">

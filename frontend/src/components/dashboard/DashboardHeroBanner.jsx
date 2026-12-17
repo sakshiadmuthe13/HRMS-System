@@ -14,9 +14,6 @@ const DashboardHeroBanner = ({ userName, roleLabel = "Admin", currentTime, atten
               Welcome back, <span className="text-primary">{userName || roleLabel}</span>!{" "}
               <span aria-hidden="true">👋</span>
             </h2>
-            <p className="text-xs font-medium text-text-secondary">
-              Here&apos;s your {roleLabel} overview for today
-            </p>
           </div>
         </div>
 

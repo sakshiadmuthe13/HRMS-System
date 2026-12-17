@@ -20,6 +20,7 @@ import {
   getHolidaysForEmployee,
   addWorkLogEntry,
   getWorkLogs,
+  updateWorkLogEntry,
 } from "../controllers/employeeController.js";
 import { protectEmployee } from "../middleware/authMiddleware.js";
 import { handleMultipleUploads, uploadSingleFile, uploadToImageKit, uploadAnyFiles, uploadFilesToImageKit } from "../middleware/uploadMiddleware.js";
@@ -61,6 +62,7 @@ router.put("/profile", protectEmployee, handleMultipleUploads, updateMyProfile);
 // work logs
 router.post("/work-logs", protectEmployee, uploadAnyFiles, uploadFilesToImageKit, addWorkLogEntry);
 router.get("/work-logs", protectEmployee, getWorkLogs);
+router.put("/work-logs/:userId/:entryId", protectEmployee, updateWorkLogEntry);
 
 // contact employees
 router.get("/contact", protectEmployee, searchEmployeesForEmployee);

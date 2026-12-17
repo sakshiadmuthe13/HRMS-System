@@ -165,6 +165,11 @@ const AdminSelect = (props) => {
     }
   };
 
+  const handleBlur = (event) => {
+    if (menuRef.current?.contains(event.relatedTarget)) return;
+    onBlur?.(event);
+  };
+
   if (!isAdminModule || multiple) {
     return <select {...props}>{children}</select>;
   }
@@ -201,7 +206,7 @@ const AdminSelect = (props) => {
         aria-disabled={disabled || undefined}
         disabled={disabled}
         autoFocus={autoFocus}
-        onBlur={onBlur}
+        onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         onClick={() => {
           if (!open) setActiveIndex(selectedIndex);

@@ -1824,7 +1824,7 @@ export const previewSalarySlip = async (req, res) => {
 // POST /api/admin/salary/credit
 export const creditSalary = async (req, res) => {
   try {
-    const { userId, bonus = 0, month, year, paymentDate, absentDays, presentDays } = req.body;
+    const { userId, bonus = 0, month, year, paymentDate } = req.body;
 
     if (!userId) return res.status(400).json({ message: "userId is required" });
     if (!month) return res.status(400).json({ message: "month is required" });
@@ -1851,14 +1851,6 @@ export const creditSalary = async (req, res) => {
     }
 
     const salaryDetails = await calculateSalaryDetails(userId, monthNormalized, numericYear);
-    
-    // Override absent/present days if customized by HR
-    if (absentDays !== undefined && absentDays !== null && absentDays !== "") {
-      salaryDetails.absentDays = Number(absentDays);
-    }
-    if (presentDays !== undefined && presentDays !== null && presentDays !== "") {
-      salaryDetails.presentDays = Number(presentDays);
-    }
 
     // Recalculate salary using the same deductions as the payslip.
     const annualUserSalary = Number(user.salary) || 0;

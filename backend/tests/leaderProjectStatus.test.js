@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Project from "../models/Project.js";
 import Team from "../models/Team.js";
-import { updateLeaderProjectStatus } from "../controllers/leaderController.js";
+import { getLeaderProjects, updateLeaderProjectStatus } from "../controllers/leaderController.js";
 
 const projectId = "507f1f77bcf86cd799439011";
 
@@ -17,6 +17,45 @@ const createResponse = () => ({
     this.body = body;
     return this;
   },
+});
+
+test("Leader project listing preserves the saved status when completion is 100%", async () => {
+  const originalTeamFind = Team.find;
+  const originalProjectFind = Project.find;
+  const project = {
+    _id: projectId,
+    status: "Cancelled",
+    completion: 100,
+  };
+  Team.find = () => ({
+    select: async () => [{ _id: "team-1", projects: [] }],
+  });
+  Project.find = (query) => {
+    assert.deepEqual(query, {
+      $or: [
+        { assignedTeams: { $in: ["team-1"] } },
+        { _id: { $in: [] } },
+      ],
+    });
+    return {
+      populate() {
+        return this;
+      },
+      sort: async () => [project],
+    };
+  };
+  const response = createResponse();
+
+  try {
+    await getLeaderProjects({ user: { _id: "leader-1" } }, response);
+  } finally {
+    Team.find = originalTeamFind;
+    Project.find = originalProjectFind;
+  }
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body[0].status, "Cancelled");
+  assert.equal(response.body[0].completion, 100);
 });
 
 test("Leader status updates are scoped to projects assigned to the leader's teams", async () => {

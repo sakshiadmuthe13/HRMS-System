@@ -36,6 +36,7 @@ import {
   getDailyWorkLogsAdmin,
   getUserFullView,
 } from "../controllers/adminController.js";
+import { updateWorkLogEntry } from "../controllers/employeeController.js";
 import {
   addCandidate,
   getCandidates,
@@ -90,6 +91,7 @@ router.get("/manage/presence-report", getPresenceReport);
 router.get("/manage/leaves", getAllLeaves);
 router.put("/manage/leave/:id/status", updateLeaveStatus);
 router.get("/work-logs", getDailyWorkLogsAdmin);
+router.put("/work-logs/:userId/:entryId", updateWorkLogEntry);
 
 // Profile Verification
 router.get("/verification/employees", getEmployeesForVerification);

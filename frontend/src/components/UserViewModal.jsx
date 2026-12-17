@@ -82,7 +82,7 @@ const UserViewModal = ({ isOpen, onClose, userId, apiPrefix = "/admin/users", ad
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-primary/30 backdrop-blur-md">
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-primary/30 p-2 backdrop-blur-md sm:p-4">
         <Motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -94,21 +94,22 @@ const UserViewModal = ({ isOpen, onClose, userId, apiPrefix = "/admin/users", ad
           initial={{ scale: 0.95, opacity: 0, y: 20 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.95, opacity: 0, y: 20 }}
-          className="relative bg-white w-full max-w-4xl p-6 md:p-8 rounded-[2.5rem] shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] overflow-hidden"
+          className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white p-4 shadow-2xl sm:p-6"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-6">
-            <div>
-              <h3 className="text-2xl font-black text-primary tracking-tight">
+          <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-gray-100 pb-4 sm:mb-5">
+            <div className="min-w-0">
+              <h3 className="truncate text-xl font-black tracking-tight text-primary sm:text-2xl">
                 {loading ? "Loading Profile..." : data?.user?.name || "User Profile"}
               </h3>
-              <p className="text-secondary text-xs font-semibold opacity-70">
+              <p className="truncate text-xs font-semibold text-secondary opacity-70">
                 {data?.user?.position} • <span className="uppercase">{displayRole(data?.user)}</span>
               </p>
             </div>
             <button
               onClick={onClose}
-              className="p-2.5 bg-gray-50 hover:bg-gray-100 text-secondary hover:text-primary rounded-xl transition-all"
+              aria-label="Close employee profile"
+              className="shrink-0 rounded-xl bg-gray-50 p-2.5 text-secondary transition-all hover:bg-gray-100 hover:text-primary"
             >
               <X size={20} />
             </button>
@@ -129,14 +130,14 @@ const UserViewModal = ({ isOpen, onClose, userId, apiPrefix = "/admin/users", ad
 
           {/* Modal Content */}
           {!loading && !error && data && (
-            <div className="flex-1 flex flex-col md:flex-row gap-6 overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden md:flex-row md:gap-6">
               {/* Sidebar Tabs */}
-              <div className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible pb-2 md:pb-0 border-b md:border-b-0 md:border-r border-gray-100 pr-0 md:pr-4 shrink-0">
+              <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-gray-100 pb-2 md:w-48 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:border-b-0 md:border-r md:pb-0 md:pr-4">
                 {tabs.map((t) => (
                   <button
                     key={t.id}
                     onClick={() => setActiveTab(t.id)}
-                    className={`flex items-center gap-2.5 px-4 py-3 rounded-xl font-bold text-xs whitespace-nowrap transition-all outline-none ${
+                    className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold whitespace-nowrap transition-all outline-none sm:px-4 ${
                       activeTab === t.id
                         ? "bg-primary text-white shadow-lg shadow-primary/20"
                         : "text-secondary hover:bg-gray-50 hover:text-primary"
@@ -149,12 +150,12 @@ const UserViewModal = ({ isOpen, onClose, userId, apiPrefix = "/admin/users", ad
               </div>
 
               {/* Tab Panels */}
-              <div className="flex-1 overflow-y-auto pr-2 no-scrollbar">
+              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 sm:pr-2 no-scrollbar">
                 {/* 1. Basic Info */}
                 {activeTab === "basic" && (
-                  <div className="space-y-6">
-                    <h4 className="text-base font-bold text-primary border-b border-gray-50 pb-2">Basic Personal Profile</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-4 sm:space-y-5">
+                    <h4 className="border-b border-gray-100 pb-3 text-base font-bold text-primary">Basic Personal Profile</h4>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                       {[
                         { label: "Full Name", val: data.user.name },
                         { label: "Email Address", val: data.user.email },
@@ -165,9 +166,9 @@ const UserViewModal = ({ isOpen, onClose, userId, apiPrefix = "/admin/users", ad
                         { label: "Marriage Anniversary", val: data.user.isMarried ? formatDate(data.user.marriageAnniversary) : "N/A" },
                         { label: "Account Status", val: data.user.isActive ? "Active" : "Inactive" },
                       ].map((item, idx) => (
-                        <div key={idx} className="bg-gray-50/50 p-4 rounded-xl border border-gray-100">
-                          <div className="text-[10px] font-black text-secondary uppercase tracking-wider">{item.label}</div>
-                          <div className="text-sm font-bold text-primary mt-1">{item.val}</div>
+                        <div key={idx} className="min-w-0 rounded-xl border border-gray-100 bg-gray-50/60 p-3.5 sm:p-4">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-secondary">{item.label}</div>
+                          <div className="mt-1 break-words text-sm font-bold text-primary">{item.val}</div>
                         </div>
                       ))}
                     </div>

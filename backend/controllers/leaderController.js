@@ -121,15 +121,7 @@ export const getLeaderProjects = async (req, res) => {
       .populate("assignedTeams", "name")
       .sort({ startDate: -1 });
 
-    const projectsWithEffectiveStatus = projects.map((project) => {
-      const projectData = project.toObject();
-      if (Number(projectData.completion) >= 100) {
-        projectData.status = "Completed";
-      }
-      return projectData;
-    });
-
-    res.status(200).json(projectsWithEffectiveStatus);
+    res.status(200).json(projects);
   } catch (err) {
     console.error("Error fetching leader projects:", err);
     res.status(500).json({ message: "Failed to fetch leader projects." });
@@ -536,14 +528,16 @@ export const assignTask = async (req, res) => {
         assignedByManager = userTeam.leader._id;
       }
 
+      const attachments = req.taskAttachments || [];
       const taskData = {
         description,
         assignedTo: cleanEmpId,
         assignedBy: assignedByManager,
         project: (projectId && projectId !== "undefined" && projectId !== "null" && projectId !== "") ? projectId : undefined,
         referenceUrl: req.body.referenceUrl || "",
-        attachmentUrl: req.imageUrl || undefined,
-        attachmentName: req.file ? req.file.originalname : undefined,
+        attachmentUrl: attachments[0]?.url,
+        attachmentName: attachments[0]?.name,
+        attachments,
       };
 
       if (deadline) {
@@ -631,6 +625,7 @@ export const updateTaskByAdminLeader = async (req, res) => {
     if (req.imageUrl) {
       task.attachmentUrl = req.imageUrl;
       task.attachmentName = req.file ? req.file.originalname : "attachment.jpg";
+      task.attachments = [{ url: task.attachmentUrl, name: task.attachmentName }];
     }
 
     await task.save();

@@ -37,12 +37,12 @@ const apiGet = async (path) => {
 const TABS = [
   { id: "Dashboard", label: "Dashboard", icon: Layout },
   { id: "Attendance", label: "Attendance", icon: Calendar },
+  { id: "Contact Employee", label: "Employee Management", icon: Users },
   { id: "My Teams", label: "Teams", icon: Users },
   { id: "My Projects", label: "Projects", icon: Briefcase },
   { id: "Assign Task", label: "Assigned Task", icon: ClipboardCheck },
   { id: "Work Activity Logs", label: "Work Activity Logs", icon: Clock },
   { id: "Leaves", label: "Leaves", icon: FileText },
-  { id: "Contact Employee", label: "Employee Management", icon: Users },
   { id: "Hiring Requirements", label: "Hiring Requirement", icon: Briefcase },
   { id: "Profile", label: "Profile", icon: Users },
 ];

@@ -496,6 +496,11 @@ export const applyLeave = async (req, res) => {
       role: "admin",
       triggeredBy: userId,
     });
+    await createNotification({
+      message: `${req.user.name} applied for leave from ${new Date(from).toLocaleDateString()} to ${new Date(to).toLocaleDateString()} (${totalDays} days)`,
+      role: "hr",
+      triggeredBy: userId,
+    });
 
     return res.status(201).json(leave);
   } catch (error) {

@@ -28,6 +28,7 @@ import {
   getTodayCelebrations,
   getHolidaysForLeader,
 } from "../controllers/leaderController.js";
+import { updateWorkLogEntry } from "../controllers/employeeController.js";
 import {
   createTeam,
   updateTeam,
@@ -40,7 +41,7 @@ import {
   getAllEmployeesAdmin,
 } from "../controllers/adminController.js";
 import { denyAdminMutation, protectLeader, protectLeaderOrAdmin } from "../middleware/authMiddleware.js";
-import { handleMultipleUploads, uploadSingleFile, uploadToImageKit } from "../middleware/uploadMiddleware.js";
+import { handleMultipleUploads, uploadSingleFile, uploadToImageKit, uploadTaskAttachments, uploadTaskAttachmentsToImageKit } from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
@@ -75,7 +76,7 @@ router.post("/attendance/break/end", protectLeader, leaderEndBreak);
 router.get("/attendance", protectLeader, getLeaderAttendance);
 
 // Task management
-router.post("/assign-task", protectLeaderOrAdmin, denyAdminMutation, uploadSingleFile, uploadToImageKit, assignTask);
+router.post("/assign-task", protectLeaderOrAdmin, denyAdminMutation, uploadTaskAttachments, uploadTaskAttachmentsToImageKit, assignTask);
 router.put("/tasks/:taskId", protectLeaderOrAdmin, denyAdminMutation, uploadSingleFile, uploadToImageKit, updateTaskByAdminLeader);
 router.delete("/tasks/:taskId", protectLeaderOrAdmin, denyAdminMutation, deleteTaskByAdminLeader);
 router.get("/my-assigned-tasks", protectLeader, getTasksAssignedByLeader);
@@ -107,6 +108,7 @@ router.get("/holidays", protectLeader, getHolidaysForLeader);
 
 // work logs
 router.get("/work-logs", protectLeader, getLeaderDailyWorkLogs);
+router.put("/work-logs/:userId/:entryId", protectLeader, updateWorkLogEntry);
 
 export default router;
 

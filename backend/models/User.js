@@ -1,5 +1,6 @@
 // models/User.js
 import mongoose from "mongoose";
+import { getNextEmployeeId } from "../utils/employeeId.js";
 
 const documentSchema = new mongoose.Schema({
   path: { type: String }, // ImageKit URL or file path
@@ -56,6 +57,12 @@ const userSchema = new mongoose.Schema({
     cv: documentSchema,
   },
   profileVerified: { type: Boolean, default: false },
+});
+
+userSchema.pre("save", async function generateEmployeeIdForNewUser() {
+  if (this.isNew) {
+    this.employeeId = await getNextEmployeeId();
+  }
 });
 
 const User = mongoose.model("User", userSchema);

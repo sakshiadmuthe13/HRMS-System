@@ -752,9 +752,14 @@ export const applyLeave = async (req, res) => {
       role: "admin",
       triggeredBy: userId,
     });
+    await createNotification({
+      message: `${req.user.name} applied for leave from ${new Date(from).toLocaleDateString()} to ${new Date(to).toLocaleDateString()} (${totalDays} days)`,
+      role: "hr",
+      triggeredBy: userId,
+    });
 
-    // Send email notification to all admins
-    const admins = await User.find({ role: { $in: ["admin", "manager"] } });
+    // Send email notification to Admin, HR, and Manager recipients
+    const admins = await User.find({ role: { $in: ["admin", "hr", "manager"] } });
     const htmlContent = `
     <!DOCTYPE html>
 <html lang="en">
@@ -838,7 +843,7 @@ export const getMyLeaves = async (req, res) => {
     const leaves = await Leave.find({ user: userId }).sort({ appliedAt: -1 });
 
     // Get user's leave allowance
-    const user = await User.findById(userId).select('leaveAllowance');
+    const user = await User.findById(userId).select('leaveAllowance salaryPaymentStatus');
     const leaveAllowance = user?.leaveAllowance || 12;
 
     // Compute approved used days within current year only
@@ -859,7 +864,14 @@ export const getMyLeaves = async (req, res) => {
     const paidUsedDays = Math.min(approvedUsedDays, leaveAllowance);
     const unpaidUsedDays = Math.max(0, approvedUsedDays - leaveAllowance);
 
-    return res.status(200).json({ leaves, leaveAllowance, approvedUsedDays, paidUsedDays, unpaidUsedDays });
+    return res.status(200).json({
+      leaves,
+      leaveAllowance,
+      approvedUsedDays,
+      paidUsedDays,
+      unpaidUsedDays,
+      salaryPaymentStatus: user?.salaryPaymentStatus,
+    });
   } catch (error) {
     console.error("getMyLeaves error:", error);
     return res
@@ -1265,7 +1277,8 @@ export const addWorkLogEntry = async (req, res) => {
       linkUrl: linkUrl || req.body.deployedLink || "",
       attachmentUrl: uploadedAttachments[0] || req.body.attachmentUrl || "",
       attachments: uploadedAttachments,
-      status: status || "Completed"
+      // Normalize the former UI value so a stale open page still saves as Error.
+      status: status === "Blocked" ? "Error" : (status || "Completed")
     });
 
     await dailyLog.save();
@@ -1312,5 +1325,63 @@ export const getWorkLogs = async (req, res) => {
   } catch (error) {
     console.error("getWorkLogs error:", error);
     res.status(500).json({ message: "Failed to fetch work logs" });
+  }
+};
+
+// Update an existing half-hour activity entry for an authorized user.
+export const updateWorkLogEntry = async (req, res) => {
+  try {
+    const { userId, entryId } = req.params;
+    const currentRole = String(req.user?.role || "").toLowerCase();
+    const currentPosition = String(req.user?.position || "").toLowerCase().replace(/[\s-]+/g, "_");
+    const isLeader = ["leader", "team_lead", "tech_lead"].includes(currentRole)
+      || ["team_lead", "tech_lead"].includes(currentPosition);
+    const canManageAllLogs = ["admin", "manager", "hr"].includes(currentRole);
+
+    if (currentRole === "employee" && String(req.user._id) !== String(userId)) {
+      return res.status(403).json({ message: "You can only edit your own activity logs" });
+    }
+
+    if (isLeader) {
+      const team = await Team.findOne({ leader: req.user._id, members: userId }).select("_id");
+      if (!team) return res.status(403).json({ message: "You can only edit activity logs for your team members" });
+    } else if (!canManageAllLogs && currentRole !== "employee") {
+      return res.status(403).json({ message: "You are not allowed to edit activity logs" });
+    }
+
+    const dailyLog = await DailyWorkLog.findOne({ user: userId, "entries._id": entryId });
+    if (!dailyLog) return res.status(404).json({ message: "Activity log entry not found" });
+    const entry = dailyLog.entries.id(entryId);
+    if (!entry) return res.status(404).json({ message: "Activity log entry not found" });
+
+    const { timeSlot, activity, projectId, taskId, linkUrl, status } = req.body || {};
+    if (timeSlot !== undefined) {
+      if (typeof timeSlot !== "string" || !timeSlot.trim()) {
+        return res.status(400).json({ message: "Time slot is required" });
+      }
+      entry.timeSlot = timeSlot.trim();
+    }
+    if (activity !== undefined) {
+      if (typeof activity !== "string" || !activity.trim()) {
+        return res.status(400).json({ message: "Activity description is required" });
+      }
+      entry.activity = activity.trim();
+    }
+    if (projectId !== undefined) entry.project = projectId || undefined;
+    if (taskId !== undefined) entry.task = taskId || undefined;
+    if (linkUrl !== undefined) entry.linkUrl = String(linkUrl || "").trim();
+    if (status !== undefined) {
+      const normalizedStatus = status === "Blocked" ? "Error" : status;
+      if (!["In Progress", "Completed", "On Hold", "Error"].includes(normalizedStatus)) {
+        return res.status(400).json({ message: "Invalid activity status" });
+      }
+      entry.status = normalizedStatus;
+    }
+
+    await dailyLog.save();
+    return res.status(200).json({ message: "Activity log updated successfully", entry });
+  } catch (error) {
+    console.error("updateWorkLogEntry error:", error);
+    return res.status(500).json({ message: "Failed to update activity log" });
   }
 };

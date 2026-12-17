@@ -221,16 +221,16 @@ const EmployeesPage = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">Employee ID</label>
+                <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">Employee ID (Auto-generated)</label>
                 <input 
                   type="text" 
                   disabled 
                   value={
-                    (form.employeeId && form.employeeId.startsWith("QT-"))
+                    form.employeeId
                       ? form.employeeId
                       : (form._id
                           ? `QT-${form._id.toString().slice(-6).toUpperCase()}`
-                          : "QT-B66A0F")
+                          : "Generated after saving")
                   } 
                   className="w-full p-4 bg-gray-100/80 border border-gray-200 rounded-2xl text-primary font-bold cursor-not-allowed outline-none" 
                 />

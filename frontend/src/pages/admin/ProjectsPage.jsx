@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { clearCurrentDashboardFilter } from "../../utils/dashboardNavigation";
 import AdminSelect from "../../components/AdminSelect";
 import { motion as Motion, AnimatePresence } from "framer-motion";
-import { Folder, Plus, Edit2, Trash2, Users, Calendar, Info, AlertCircle } from "lucide-react";
+import { Folder, Plus, Edit2, Trash2, Users, Calendar, Info, AlertCircle, LoaderCircle } from "lucide-react";
 import { toast } from "react-toastify";
 import DatePicker from "../../components/DatePicker";
 
@@ -107,6 +107,7 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [teamsLoading, setTeamsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [selectedProjectLogs, setSelectedProjectLogs] = useState(null);
@@ -190,6 +191,7 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
   };
 
   const handleSave = async () => {
+    if (isSaving) return;
     setError("");
 
     // Basic validation
@@ -211,6 +213,7 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
         : [],
     };
 
+    setIsSaving(true);
     try {
       if (editing) {
         await apiPut(`${prefix}/projects/${editing}`, payload);
@@ -223,6 +226,8 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
     } catch (err) {
       console.error("Error saving project:", err);
       setError(err.message || "Failed to save project");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -613,12 +618,23 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
                 </div>
 
                 <div className="flex justify-end gap-4 pt-6 border-t border-gray-100">
-                  <button onClick={() => setIsModalOpen(false)} className="px-8 py-4 font-bold text-secondary hover:text-primary transition-all">Discard</button>
                   <button
-                    onClick={handleSave}
-                    className="bg-primary hover:bg-secondary text-white px-10 py-4 rounded-2xl font-bold shadow-xl shadow-primary/20 transition-all duration-300"
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-8 py-4 font-bold text-secondary hover:text-primary transition-all disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {editing ? "Update Matrix" : "Deploy Project"}
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={isSaving}
+                    aria-busy={isSaving}
+                    className="flex min-w-44 items-center justify-center gap-2 bg-primary hover:bg-secondary text-white px-10 py-4 rounded-2xl font-bold shadow-xl shadow-primary/20 transition-all duration-300 disabled:cursor-wait disabled:opacity-75"
+                  >
+                    {isSaving && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
+                    {isSaving ? (editing ? "Updating..." : "Deploying...") : editing ? "Update Matrix" : "Deploy Project"}
                   </button>
                 </div>
               </div>

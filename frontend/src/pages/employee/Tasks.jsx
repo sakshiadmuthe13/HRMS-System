@@ -25,6 +25,12 @@ const fetchJson = async (path, opts = {}) => {
 
 const apiGet = (p) => fetchJson(p);
 const apiPatch = (p, body) => fetchJson(p, { method: "PATCH", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+const getTaskAttachments = (task) =>
+  Array.isArray(task?.attachments) && task.attachments.length
+    ? task.attachments
+    : task?.attachmentUrl
+      ? [{ url: task.attachmentUrl, name: task.attachmentName || "View Attachment" }]
+      : [];
 
 export default function EmployeeTasksPage() {
   const [tasks, setTasks] = useState([]);
@@ -133,12 +139,16 @@ export default function EmployeeTasksPage() {
                             </a>
                           </div>
                         )}
-                        {t.attachmentUrl && (
-                          <div className="mt-1.5 flex items-center gap-1.5 bg-gray-50 border border-gray-100 rounded-lg p-1.5 max-w-max" onClick={(e) => e.stopPropagation()}>
-                            <Paperclip size={10} className="text-primary" />
-                            <a href={t.attachmentUrl} target="_blank" rel="noreferrer" className="text-[9px] font-black text-primary uppercase hover:underline">
-                              {t.attachmentName || "View Attachment"}
-                            </a>
+                        {getTaskAttachments(t).length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            {getTaskAttachments(t).map((attachment, index) => (
+                              <div key={`${attachment.url}-${index}`} className="flex max-w-max items-center gap-1.5 rounded-lg border border-gray-100 bg-gray-50 p-1.5">
+                                <Paperclip size={10} className="text-primary" />
+                                <a href={attachment.url} target="_blank" rel="noreferrer" className="max-w-[180px] truncate text-[9px] font-black uppercase text-primary hover:underline">
+                                  {attachment.name || "View Attachment"}
+                                </a>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </div>
@@ -301,19 +311,24 @@ export default function EmployeeTasksPage() {
                   </div>
                 )}
 
-                {selectedTaskDetails.attachmentUrl && (
-                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 flex items-center justify-between">
+                {getTaskAttachments(selectedTaskDetails).length > 0 && (
+                  <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50 p-4">
                     <div className="flex items-center gap-2 text-xs font-bold text-primary">
-                      <Paperclip size={16} /> Attached File:
+                      <Paperclip size={16} /> Attachments:
                     </div>
-                    <a
-                      href={selectedTaskDetails.attachmentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-black text-primary underline hover:text-secondary truncate max-w-[250px]"
-                    >
-                      {selectedTaskDetails.attachmentName || "View Attachment"}
-                    </a>
+                    <div className="flex flex-wrap gap-2">
+                      {getTaskAttachments(selectedTaskDetails).map((attachment, index) => (
+                        <a
+                          key={`${attachment.url}-${index}`}
+                          href={attachment.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="max-w-full truncate rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-black text-primary underline hover:text-secondary sm:max-w-[250px]"
+                        >
+                          {attachment.name || "View Attachment"}
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

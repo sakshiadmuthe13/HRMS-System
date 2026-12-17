@@ -26,6 +26,42 @@ export const uploadSingleFile = upload.single("file");
 // Middleware to upload an array of files
 export const uploadArray = upload.array("files", 5);
 
+// Task assignment accepts multiple `files` and keeps the legacy single `file` field working.
+const uploadTaskFiles = upload.fields([
+  { name: "file", maxCount: 1 },
+  { name: "files", maxCount: 5 },
+]);
+
+export const uploadTaskAttachments = (req, res, next) => {
+  uploadTaskFiles(req, res, (error) => {
+    if (error) return res.status(400).json({ message: error.message });
+    req.taskFiles = [
+      ...(req.files?.file || []),
+      ...(req.files?.files || []),
+    ];
+    next();
+  });
+};
+
+export const uploadTaskAttachmentsToImageKit = async (req, res, next) => {
+  try {
+    const attachments = [];
+    for (const file of req.taskFiles || []) {
+      const result = await imagekit.upload({
+        file: file.buffer,
+        fileName: `${Date.now()}_${file.originalname}`,
+        folder: "/employee-documents",
+      });
+      attachments.push({ url: result.url, name: file.originalname });
+    }
+    req.taskAttachments = attachments;
+    next();
+  } catch (error) {
+    console.error("Task attachment upload error:", error);
+    res.status(500).json({ message: "File upload failed" });
+  }
+};
+
 // Middleware to upload any files (supports single or multiple file fields)
 export const uploadAnyFiles = upload.any();
 

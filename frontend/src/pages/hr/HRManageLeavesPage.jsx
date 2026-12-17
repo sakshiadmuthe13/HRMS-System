@@ -53,7 +53,7 @@ const HRManageLeavesPage = ({ initialStatus = "" }) => {
   const [action, setAction] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const loadLeaves = async () => {
+  const loadLeaves = async (showLoading = false) => {
     try {
       setLoading(true);
       setError("");

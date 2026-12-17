@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useEffect } from "react";
 import AdminSelect from "../../components/AdminSelect";
 import { motion as Motion, AnimatePresence } from "framer-motion";
-import { Clock, Calendar as CalendarIcon, User, CheckCircle2, RefreshCw, Link, Image, ExternalLink, X } from "lucide-react";
+import { Clock, Calendar as CalendarIcon, User, CheckCircle2, RefreshCw, Link, Image, ExternalLink, X, Pencil } from "lucide-react";
 import ProfileAvatar from "../../components/ProfileAvatar";
 import { isLeaderRole } from "../../utils/roleRouting";
 
@@ -50,6 +50,9 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
   const [showAddModal, setShowAddModal] = useState(false);
   const [logForm, setLogForm] = useState({ timeSlot: "09:00 AM - 10:00 AM", activity: "", projectId: "", taskId: "", linkUrl: "", files: [], status: "Completed" });
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [editLoading, setEditLoading] = useState(false);
 
   const role = localStorage.getItem("role") || "admin";
   const isLeader = isLeaderRole({ role, position: localStorage.getItem("position") });
@@ -185,7 +188,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
         try { text = JSON.parse(text); } catch {
           // Retain the response text when the server does not return JSON.
         }
-        throw new Error(text?.message || res.statusText || "API error");
+        throw new Error(text?.message || text?.error?.message || text?.error || res.statusText || "API error");
       }
 
       alert("Work log entry added successfully!");
@@ -196,6 +199,42 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
       alert(err.message || "Failed to add work log entry");
     } finally {
       setSubmitLoading(false);
+    }
+  };
+
+  const openEditLog = (userLog, entry) => {
+    setEditingEntry({ userId: userLog.user?._id || userLog.user, entryId: entry._id });
+    setEditForm({
+      timeSlot: entry.timeSlot || TIME_SLOTS[0],
+      activity: entry.activity || "",
+      projectId: entry.project?._id || entry.project || "",
+      taskId: entry.task?._id || entry.task || "",
+      linkUrl: entry.linkUrl || "",
+      status: entry.status === "Blocked" ? "Error" : (entry.status || "Completed"),
+    });
+  };
+
+  const handleEditLogSubmit = async (event) => {
+    event.preventDefault();
+    if (!editingEntry || !editForm?.activity.trim()) {
+      alert("Please enter activity / work description.");
+      return;
+    }
+
+    setEditLoading(true);
+    try {
+      await fetchJson(`${apiPrefix}/work-logs/${encodeURIComponent(editingEntry.userId)}/${encodeURIComponent(editingEntry.entryId)}`, {
+        method: "PUT",
+        body: JSON.stringify(editForm),
+      });
+      setEditingEntry(null);
+      setEditForm(null);
+      await fetchLogs();
+      alert("Work log entry updated successfully.");
+    } catch (error) {
+      alert(error.message || "Failed to update work log entry");
+    } finally {
+      setEditLoading(false);
     }
   };
 
@@ -219,7 +258,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
               onClick={() => setShowAddModal(true)}
               className="flex items-center gap-2 px-5 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold shadow-lg shadow-primary/20 transition-all"
             >
-              <Clock size={16} /> ➕ Log Hourly Activity
+              <Clock size={16} /> Log Hourly Activity
             </button>
           )}
           <button
@@ -292,23 +331,24 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-background/70 border-b border-border">
-                  <th className="w-[15%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Time Slot</th>
-                  <th className="w-[20%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Employee</th>
-                  <th className="w-[25%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Project & Task</th>
-                  <th className="w-[30%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Half-Hourly Activity Log</th>
-                  <th className="w-[10%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Status</th>
+                  <th className="w-[13%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Time Slot</th>
+                  <th className="w-[18%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Employee</th>
+                  <th className="w-[22%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Project & Task</th>
+                  <th className="w-[27%] p-3 font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Half-Hourly Activity Log</th>
+                  <th className="w-[10%] p-3 text-center font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Action</th>
+                  <th className="w-[10%] p-3 text-center font-semibold text-text-secondary uppercase tracking-wider text-[11px]">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {logs.flatMap((userLog) =>
                   (userLog.entries || []).map((entry, idx) => (
-                    <tr key={`${userLog._id}-${idx}`} className="hover:bg-background/50 transition-colors">
-                      <td className="w-[15%] p-3 text-center align-middle text-text font-medium text-[12px]">
+                    <tr key={`${userLog._id}-${entry._id || idx}`} className="hover:bg-background/50 transition-colors">
+                      <td className="w-[13%] p-3 text-center align-middle text-text font-medium text-[12px]">
                         <span className="px-2 py-1 bg-primary/10 text-primary rounded-lg border border-primary/20 font-mono text-[11px]">
                           {entry.timeSlot}
                         </span>
                       </td>
-                      <td className="w-[20%] p-3 align-middle text-left">
+                      <td className="w-[18%] p-3 align-middle text-left">
                         <div className="flex items-center gap-2.5">
                           <ProfileAvatar user={userLog.user} className="w-7 h-7 text-xs" />
                           <div>
@@ -317,7 +357,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
                           </div>
                         </div>
                       </td>
-                      <td className="w-[25%] p-3 align-middle text-left">
+                      <td className="w-[22%] p-3 align-middle text-left">
                         <div className="text-sm font-semibold text-text">
                           {entry.project?.name || "General Project Work"}
                         </div>
@@ -327,7 +367,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
                           </div>
                         )}
                       </td>
-                      <td className="w-[30%] p-3 align-middle text-left break-words">
+                      <td className="w-[27%] p-3 align-middle text-left break-words">
                         <div className="text-[13px] text-text break-words">{entry.activity}</div>
                         {entry.linkUrl && (
                           <a
@@ -357,6 +397,16 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
                         )}
                       </td>
                       <td className="w-[10%] p-3 align-middle text-center">
+                        <button
+                          type="button"
+                          onClick={() => openEditLog(userLog, entry)}
+                          aria-label={`Edit work log for ${userLog.user?.name || "employee"}`}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-primary/10 px-2.5 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        >
+                          <Pencil size={13} /> <span>Edit</span>
+                        </button>
+                      </td>
+                      <td className="w-[10%] p-3 align-middle text-center">
                         <span className="px-2.5 py-1 bg-primary/10 text-primary rounded-full border border-primary/20 flex items-center gap-1.5 w-fit text-[11px] font-bold">
                           <CheckCircle2 size={12} /> {entry.status || "Completed"}
                         </span>
@@ -369,6 +419,128 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
           </div>
         )}
       </div>
+
+      {editingEntry && editForm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-primary/20 p-4 backdrop-blur-sm">
+          <Motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl sm:p-7"
+          >
+            <div className="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
+              <div>
+                <h3 className="text-xl font-black tracking-tight text-primary">Edit Activity Log</h3>
+                <p className="mt-1 text-xs font-medium text-secondary">Update this work log entry.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setEditingEntry(null); setEditForm(null); }}
+                aria-label="Close edit work log form"
+                className="rounded-lg p-2 text-secondary transition hover:bg-gray-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditLogSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-secondary">Time Slot</label>
+                <AdminSelect
+                  value={editForm.timeSlot}
+                  onChange={(event) => setEditForm((current) => ({ ...current, timeSlot: event.target.value }))}
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-primary outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                >
+                  {TIME_SLOTS.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+                  {!TIME_SLOTS.includes(editForm.timeSlot) && <option value={editForm.timeSlot}>{editForm.timeSlot}</option>}
+                </AdminSelect>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-secondary">Activity / Work Description</label>
+                <textarea
+                  required
+                  rows={4}
+                  value={editForm.activity}
+                  onChange={(event) => setEditForm((current) => ({ ...current, activity: event.target.value }))}
+                  className="min-h-[100px] w-full resize-y rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm font-semibold text-primary outline-none placeholder:text-secondary/50 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-secondary">Project</label>
+                  <AdminSelect
+                    value={editForm.projectId}
+                    onChange={(event) => setEditForm((current) => ({ ...current, projectId: event.target.value }))}
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-primary outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  >
+                    <option value="">General Project Work</option>
+                    {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
+                    {editForm.projectId && !projects.some((project) => project._id === editForm.projectId) && (
+                      <option value={editForm.projectId}>Previously selected project</option>
+                    )}
+                  </AdminSelect>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-secondary">Assigned Task</label>
+                  <AdminSelect
+                    value={editForm.taskId}
+                    onChange={(event) => setEditForm((current) => ({ ...current, taskId: event.target.value }))}
+                    className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-primary outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  >
+                    <option value="">General / No Specific Task</option>
+                    {myTasks.map((task) => <option key={task._id} value={task._id}>{task.description}</option>)}
+                    {editForm.taskId && !myTasks.some((task) => task._id === editForm.taskId) && (
+                      <option value={editForm.taskId}>Previously selected task</option>
+                    )}
+                  </AdminSelect>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-secondary">Vercel / Live Deployment Link</label>
+                <input
+                  type="url"
+                  value={editForm.linkUrl}
+                  onChange={(event) => setEditForm((current) => ({ ...current, linkUrl: event.target.value }))}
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-primary outline-none placeholder:text-secondary/50 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-secondary">Status</label>
+                <AdminSelect
+                  value={editForm.status}
+                  onChange={(event) => setEditForm((current) => ({ ...current, status: event.target.value }))}
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-primary outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                >
+                  <option value="Completed">Completed</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="On Hold">On Hold</option>
+                  <option value="Error">Error</option>
+                </AdminSelect>
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => { setEditingEntry(null); setEditForm(null); }}
+                  className="rounded-xl border border-gray-200 px-5 py-2.5 text-xs font-semibold text-secondary transition hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editLoading}
+                  className="rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {editLoading ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </Motion.div>
+        </div>
+      )}
 
       {/* Add Work Log Modal */}
       {!readOnly && showAddModal && (
@@ -532,7 +704,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
                 >
                   <option value="Completed">Completed</option>
                   <option value="In Progress">In Progress</option>
-                  <option value="Blocked">Blocked</option>
+                  <option value="Error">Error</option>
                 </AdminSelect>
               </div>
 

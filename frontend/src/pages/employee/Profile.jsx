@@ -345,9 +345,9 @@ const Profile = () => {
                   </h3>
                   <div className="space-y-5">
                     {[
-                      { label: "Executive Head", person: profile?.reportingManager, role: "Primary Approver" },
-                      ...(shouldShowTechnicalReporting(profile) ? [{ label: "Technical Lead", person: profile?.technicalReporting, role: "Functional Lead" }] : []),
-                      { label: "Compliance Admin", person: profile?.administrativeReporting, role: "Compliance Controller" }
+                      { label: "Reporting Manager", person: profile?.reportingManager, role: "Primary Approver" },
+                      ...(shouldShowTechnicalReporting(profile) ? [{ label: "Technical Reporting", person: profile?.technicalReporting, role: "Functional Lead" }] : []),
+                      { label: "Administrative Reporting", person: profile?.administrativeReporting, role: "Compliance Controller" }
                     ].map((chain, i) => (
                       <div key={i} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
                         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">

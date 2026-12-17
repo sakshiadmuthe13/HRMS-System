@@ -38,6 +38,11 @@ const apiPost = (p, body) =>
     body: JSON.stringify(body),
   });
 
+const isSalaryEligible = (user) => {
+  const paymentStatus = String(user.salaryPaymentStatus || "").trim().toLowerCase();
+  return paymentStatus ? paymentStatus === "paid" : Number(user.salary) > 0;
+};
+
 // Utiliy function to calculate payslip details
 const calculatePayslipData = (totalSalary, presentDays, absentDays, month, year, pfEnabled, bonusAmount = 0) => {
   const annualCtc = Number(totalSalary) || 0;
@@ -528,17 +533,16 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
   const [selectedMonth, setSelectedMonth] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
   const [salaryDate, setSalaryDate] = useState(new Date().toISOString().split('T')[0]);
-  const [customAbsentDays, setCustomAbsentDays] = useState("");
-  const [customPresentDays, setCustomPresentDays] = useState("");
   const [salaryDetails, setSalaryDetails] = useState(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [logoBase64, setLogoBase64] = useState(null);
 
   const [previewData, setPreviewData] = useState(null);
   const [creditSummary, setCreditSummary] = useState(null);
+  const salaryEligibleUsers = users.filter(isSalaryEligible);
 
-  const activeAbsentDays = customAbsentDays !== "" ? Number(customAbsentDays) : (salaryDetails?.absentDays || 0);
-  const activePresentDays = customPresentDays !== "" ? Number(customPresentDays) : (salaryDetails?.presentDays || 0);
+  const activeAbsentDays = Number(salaryDetails?.absentDays) || 0;
+  const activePresentDays = Number(salaryDetails?.presentDays) || 0;
 
   const buildCreditSummary = () => {
     if (!selected || !selectedMonth || !selectedYear || !salaryDetails) return null;
@@ -581,8 +585,6 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
         year: yr,
       });
       setSalaryDetails(details);
-      setCustomAbsentDays(details.absentDays !== undefined ? String(details.absentDays) : "");
-      setCustomPresentDays(details.presentDays !== undefined ? String(details.presentDays) : "");
     } catch (e) {
       console.error("Error calculating salary:", e);
       setSalaryDetails(null);
@@ -660,8 +662,6 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
         month: selectedMonth.toLowerCase(),
         year: yr,
         paymentDate: salaryDate,
-        absentDays: activeAbsentDays,
-        presentDays: activePresentDays,
       });
       // Derive stable values from API response but prefer computed fallbacks
       const basePayoutVal = Number(creditedRecord.baseSalary) || summary.basePayout;
@@ -678,9 +678,9 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
         basePayout: basePayoutVal,
         bonus: bonusVal,
         total: totalVal,
-        presentDays: summary.presentDays,
-        absentDays: summary.absentDays,
-        dailyRate: summary.dailyRate,
+        presentDays: creditedRecord.presentDays ?? summary.presentDays,
+        absentDays: creditedRecord.absentDays ?? summary.absentDays,
+        dailyRate: creditedRecord.dailyRate ?? summary.dailyRate,
       });
       setShowSuccess(true);
       fetchSalaryHistory();
@@ -778,11 +778,11 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
               <div className="space-y-1.5 md:col-span-2">
                 <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">Personnel</label>
                 <AdminSelect
-                  onChange={(e) => setSelected(users.find((u) => u._id.toString() === e.target.value))}
+                  onChange={(e) => setSelected(salaryEligibleUsers.find((u) => u._id.toString() === e.target.value))}
                   className="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl text-primary font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all"
                 >
                   <option value="">Select an Employee/Lead</option>
-                  {users.map((u) => (
+                  {salaryEligibleUsers.map((u) => (
                     <option key={u._id} value={u._id.toString()}>
                       {u.name} ({u.position}) - ₹{u.salary}/year
                     </option>
@@ -838,31 +838,19 @@ const HRSalaryPage = ({ hideSubtitle = false }) => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">LOP / Absent Days (Override)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="31"
-                  value={customAbsentDays}
-                  onChange={(e) => setCustomAbsentDays(e.target.value)}
-                  placeholder={salaryDetails ? String(salaryDetails.absentDays) : "0"}
-                  className="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl text-primary font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all"
-                />
+                <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">LOP / Absent Days</label>
+                <div className="flex min-h-[58px] items-center justify-between rounded-2xl border border-gray-200 bg-gray-50 px-4 font-medium text-primary">
+                  <span>{isCalculating ? "Calculating..." : salaryDetails ? Number(activeAbsentDays).toFixed(2) : "Select employee and period"}</span>
+                  {salaryDetails && <span className="text-xs text-secondary">Days</span>}
+                </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">Present Days (Override)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="31"
-                  value={customPresentDays}
-                  onChange={(e) => setCustomPresentDays(e.target.value)}
-                  placeholder={salaryDetails ? String(salaryDetails.presentDays) : "0"}
-                  className="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl text-primary font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all"
-                />
+                <label className="block text-xs font-bold text-primary/70 uppercase tracking-widest ml-1">Present Days</label>
+                <div className="flex min-h-[58px] items-center justify-between rounded-2xl border border-gray-200 bg-gray-50 px-4 font-medium text-primary">
+                  <span>{isCalculating ? "Calculating..." : salaryDetails ? Number(activePresentDays).toFixed(2) : "Select employee and period"}</span>
+                  {salaryDetails && <span className="text-xs text-secondary">Days</span>}
+                </div>
               </div>
 
               <div className="flex items-end md:col-span-2">

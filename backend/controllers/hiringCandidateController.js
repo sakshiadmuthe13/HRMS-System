@@ -1,10 +1,7 @@
 import HiringCandidate from "../models/HiringCandidate.js";
 import Vacancy from "../models/Vacancy.js";
 import { sendMail } from "../utils/sendMail.js";
-import { createRequire } from "module";
-
-const require = createRequire(import.meta.url);
-const pdfParse = require("pdf-parse");
+import { PDFParse } from "pdf-parse";
 
 // @desc    Add a new candidate
 // @route   POST /api/hr/hiring/candidates
@@ -161,8 +158,19 @@ export const parseResume = async (req, res) => {
       return res.status(400).json({ message: "No resume PDF uploaded or file buffer empty" });
     }
 
-    const pdfData = await pdfParse(file.buffer);
+    const parser = new PDFParse({ data: file.buffer });
+    let pdfData;
+    try {
+      pdfData = await parser.getText();
+    } finally {
+      await parser.destroy();
+    }
     const text = pdfData.text || "";
+    if (!text.trim()) {
+      return res.status(422).json({
+        message: "This PDF contains no selectable text. Please upload a text-based PDF or re-export the resume.",
+      });
+    }
 
     // 1. Email extraction
     const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i);
@@ -223,6 +231,12 @@ export const parseResume = async (req, res) => {
     });
   } catch (error) {
     console.error("Error parsing resume:", error);
-    res.status(500).json({ message: "Failed to parse resume", error: error.message });
+    const errorName = error?.name || "";
+    const message = errorName.includes("Password")
+      ? "This PDF is password-protected. Please upload an unlocked copy."
+      : errorName.includes("InvalidPDF")
+        ? "The uploaded file is not a valid readable PDF."
+        : "Could not read this PDF. Please re-export it and upload again.";
+    res.status(422).json({ message, error: error.message });
   }
 };

@@ -26,6 +26,7 @@ import {
   searchEmployeesForAdmin,
   getUserFullView,
 } from "../controllers/adminController.js";
+import { updateWorkLogEntry } from "../controllers/employeeController.js";
 import { denyAdminMutation, denyManagerAdminManagement, protectAdmin } from "../middleware/authMiddleware.js";
 import {
   getAllLeadersAdmin,
@@ -162,6 +163,7 @@ router.get("/reports/tasks", getTaskReport);
 router.get("/reports/delays", getDelayReport);
 router.get("/reports/user-data", getUserReportData);
 router.get("/work-logs", getDailyWorkLogsAdmin);
+router.put("/work-logs/:userId/:entryId", updateWorkLogEntry);
 
 // Letters and Emails
 router.get("/users", getAllUsersForEmails);

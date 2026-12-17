@@ -85,6 +85,7 @@ export default function HRHiringPage({ hideSubtitle = false }) {
   // { type, candidateId, subject, body, extraFields: {} }
   const [isSending, setIsSending] = useState(false);
   const [isParsingResume, setIsParsingResume] = useState(false);
+  const [selectedResumeFile, setSelectedResumeFile] = useState(null);
 
   const handleAutoParseResume = async (file) => {
     if (!file) return;
@@ -117,12 +118,7 @@ export default function HRHiringPage({ hideSubtitle = false }) {
       });
     } catch (err) {
       console.error("Resume parsing error:", err);
-      toast.update(toastId, {
-        render: "Could not parse resume automatically.",
-        type: "error",
-        isLoading: false,
-        autoClose: 4000,
-      });
+      toast.dismiss(toastId);
     } finally {
       setIsParsingResume(false);
     }
@@ -223,6 +219,7 @@ export default function HRHiringPage({ hideSubtitle = false }) {
     setShowAddModal(false);
     setSelectedVacancyForHiring(null);
     setSelectedHiringRole("");
+    setSelectedResumeFile(null);
   };
 
   const handleAddCandidate = async (event) => {
@@ -911,21 +908,6 @@ export default function HRHiringPage({ hideSubtitle = false }) {
               </div>
               <form onSubmit={handleAddCandidate} className="flex min-h-0 flex-1 flex-col">
               <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
-                <div className="flex items-center gap-3 rounded-xl border border-blue-200/80 bg-gradient-to-r from-blue-50 to-indigo-50 p-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-lg font-bold text-white shadow-sm shadow-blue-500/20">
-                      ⚡
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold uppercase tracking-wide text-primary">AI Resume Auto-Parser</div>
-                    <div className="mt-0.5 text-xs leading-relaxed text-gray-600">Upload a PDF resume to auto-fill candidate details.</div>
-                  </div>
-                  {isParsingResume && (
-                    <span className="ml-auto shrink-0 animate-pulse text-xs font-semibold text-blue-600">
-                      Parsing...
-                    </span>
-                  )}
-                </div>
-
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-gray-600">Full Name</label>
@@ -973,10 +955,10 @@ export default function HRHiringPage({ hideSubtitle = false }) {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">Resume Upload <span className="font-normal text-gray-400">(PDF auto-parses)</span></label>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-600">Resume Upload</label>
                   <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/30 p-4 text-center transition hover:border-blue-300 hover:bg-blue-50">
                     <Upload size={20} className="mb-2 text-blue-600" />
-                    <span className="text-sm font-medium text-gray-700" id="resume-upload-text">
+                    <span className="text-sm font-medium text-gray-700">
                       {isParsingResume ? "Parsing PDF contents..." : "Click to upload Resume PDF"}
                     </span>
                     <span className="mt-1 text-xs text-gray-500">PDF files only</span>
@@ -989,12 +971,19 @@ export default function HRHiringPage({ hideSubtitle = false }) {
                       onChange={(e) => {
                         const file = e.target.files[0];
                         if (file) {
-                          document.getElementById('resume-upload-text').innerText = file.name;
+                          setSelectedResumeFile(file);
                           handleAutoParseResume(file);
                         }
                       }}
                     />
                   </label>
+                  {selectedResumeFile && (
+                    <div className="mt-2 flex min-w-0 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800" aria-live="polite">
+                      <FileText size={15} className="shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 break-all font-semibold">{selectedResumeFile.name}</span>
+                      <span className="shrink-0 font-bold">Selected</span>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-gray-600">Notes <span className="font-normal text-gray-400">(optional)</span></label>

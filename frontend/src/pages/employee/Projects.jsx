@@ -1,8 +1,8 @@
 import { motion as Motion } from "framer-motion";
 import React, { useState, useEffect } from "react";
-import { FolderKanban, Calendar, Users, BarChart3, Clock, ArrowRight, MoreVertical, Layers } from "lucide-react";
+import { FolderKanban, ArrowRight, Layers, CheckCircle2, Clock3, ListTodo } from "lucide-react";
 
-import ProjectLogsModal from "../../components/ProjectLogsModal";
+import EmployeeProjectActivityModal from "../../components/EmployeeProjectActivityModal";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 
@@ -29,6 +29,21 @@ const getInitials = (name) => {
   const parts = name.trim().split(" ");
   if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   return name.slice(0, 2).toUpperCase();
+};
+
+const getProjectProgress = (project) => {
+  const progress = Number(project.completion);
+  return Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) : 0;
+};
+
+const getProjectStatus = (project, progress) => {
+  if (project.status === "Completed" || progress >= 100) {
+    return { label: "Completed", className: "bg-emerald-50 text-emerald-700 ring-emerald-600/15", icon: CheckCircle2 };
+  }
+  if (project.status === "In Progress") {
+    return { label: "In Progress", className: "bg-sky-50 text-sky-700 ring-sky-600/15", icon: Clock3 };
+  }
+  return { label: "Pending", className: "bg-amber-50 text-amber-700 ring-amber-600/15", icon: ListTodo };
 };
 
 const Projects = () => {
@@ -66,82 +81,106 @@ const Projects = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
-        {projects.length > 0 ? projects.map((p, i) => (
-          <Motion.div
-            key={p._id}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {projects.length > 0 ? projects.map((p, i) => {
+          const progress = getProjectProgress(p);
+          const status = getProjectStatus(p, progress);
+          const StatusIcon = status.icon;
+          const completedTasks = Math.max(0, Number(p.completedTasks) || 0);
+          const totalTasks = Math.max(0, Number(p.totalTasks) || 0);
+          const members = Array.isArray(p.members) ? p.members : [];
+
+          return (
+          <Motion.article
+            key={p._id || `${p.name}-${i}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="bg-white p-8 rounded-[2.5rem] shadow-xl border border-gray-200 hover:border-primary transition-all group flex flex-col cursor-pointer"
-            onClick={() => setSelectedProject(p)}
+            transition={{ delay: Math.min(i * 0.06, 0.3) }}
+            className="group flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg sm:p-6"
           >
-            <div className="flex justify-between items-start mb-6">
-              <div className="p-4 bg-gray-50 rounded-3xl text-secondary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                <Layers size={24} />
-              </div>
-              <div className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                p.status === 'Completed' ? 'bg-green-50 text-green-600 border border-green-200' : 
-                p.status === 'In Progress' ? 'bg-primary/5 text-primary border border-primary/10' : 'bg-amber-50 text-amber-600 border border-amber-200'
-              }`}>
-                {p.status}
-              </div>
-            </div>
-
-            <h3 className="text-xl font-black text-primary tracking-tight mb-2 group-hover:text-primary transition-colors">{p.name}</h3>
-            <p className="text-xs text-secondary/70 font-bold leading-relaxed mb-8 line-clamp-2">
-              {p.description || "Active software development project."}
-            </p>
-
-            <div className="mt-auto space-y-6">
-              <div className="space-y-2">
-                <div className="flex justify-between text-[10px] font-black text-secondary uppercase tracking-widest px-1">
-                  <span>Development Progress {p.totalTasks ? `(${p.completedTasks}/${p.totalTasks} Tasks)` : ''}</span>
-                  <span className="text-primary font-black">{p.completion}%</span>
-                </div>
-                <div className="h-3 bg-gray-50 rounded-full overflow-hidden border border-gray-200">
-                  <Motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${p.completion}%` }}
-                    transition={{ duration: 1, delay: 0.5 }}
-                    className="h-full bg-gradient-to-r from-primary to-secondary"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 border-t border-gray-200">
-                <div className="flex -space-x-2 overflow-hidden">
-                  {Array.isArray(p.members) && p.members.length > 0 ? (
-                    p.members.slice(0, 4).map((m, idx) => (
-                      <div
-                        key={m._id || idx}
-                        title={`${m.name} (${m.position || "Member"})`}
-                        className="w-9 h-9 rounded-xl bg-primary text-white border-2 border-white flex items-center justify-center text-[10px] font-black shadow-sm"
-                      >
-                        {getInitials(m.name)}
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white">
+                        <Layers size={21} />
                       </div>
-                    ))
-                  ) : (
-                    <div className="w-9 h-9 rounded-xl bg-gray-100 text-secondary border-2 border-white flex items-center justify-center text-[10px] font-black">
-                      TEAM
+                      <h3 className="min-w-0 truncate text-lg font-bold tracking-tight text-gray-900" title={p.name}>
+                        {p.name}
+                      </h3>
                     </div>
-                  )}
-                  {Array.isArray(p.members) && p.members.length > 4 && (
-                    <div className="w-9 h-9 rounded-xl bg-gray-200 text-secondary border-2 border-white flex items-center justify-center text-[10px] font-black">
-                      +{p.members.length - 4}
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${status.className}`}>
+                      <StatusIcon size={13} aria-hidden="true" />
+                      {status.label}
+                    </span>
+                  </div>
+
+                  <p className="mt-4 min-h-10 text-sm leading-5 text-gray-600 line-clamp-2">
+                    {p.description || "No project description provided."}
+                  </p>
+
+                  <div className="mt-5 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-gray-600">Development progress</span>
+                      <span className="text-sm font-bold tabular-nums text-primary">{progress}%</span>
                     </div>
-                  )}
-                </div>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); setSelectedProject(p); }}
-                  className="flex items-center gap-1 text-[10px] font-black text-primary uppercase tracking-widest hover:text-blue-600 transition-all"
-                >
-                  Project Logs <ArrowRight size={12} />
-                </button>
-              </div>
-            </div>
-          </Motion.div>
-        )) : (
+                    <div
+                      className="h-2.5 overflow-hidden rounded-full bg-gray-100"
+                      role="progressbar"
+                      aria-label={`${p.name} development progress`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={progress}
+                    >
+                      <Motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${progress}%` }}
+                        transition={{ duration: 0.7, delay: Math.min(i * 0.06, 0.3) }}
+                        className="h-full rounded-full bg-gradient-to-r from-primary to-secondary"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2.5">
+                      <span className="text-xs font-medium text-gray-600">Tasks completed</span>
+                      <span className="text-xs font-bold tabular-nums text-gray-900">
+                        {completedTasks} / {totalTasks}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
+                    <div className="min-w-0">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Team members</p>
+                      {members.length ? (
+                        <div className="flex items-center pl-1">
+                          {members.slice(0, 5).map((member, idx) => (
+                            <div
+                              key={member._id || idx}
+                              title={`${member.name || "Team member"}${member.position ? ` · ${member.position}` : ""}`}
+                              className={`-ml-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white shadow-sm ${idx % 3 === 0 ? "bg-primary" : idx % 3 === 1 ? "bg-secondary" : "bg-slate-600"}`}
+                            >
+                              {getInitials(member.name)}
+                            </div>
+                          ))}
+                          {members.length > 5 && (
+                            <div className="-ml-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gray-100 text-[10px] font-bold text-gray-600">
+                              +{members.length - 5}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-500">No members assigned</span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(p)}
+                      aria-label={`View project logs for ${p.name}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/15 px-3 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary/30 hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    >
+                      Project Logs <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+          </Motion.article>
+          );
+        }) : (
           <div className="col-span-full py-20 bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200 flex flex-col items-center justify-center text-center">
             <div className="p-6 bg-white rounded-full shadow-xl mb-4 text-secondary/20"><FolderKanban size={48} /></div>
             <h4 className="text-xl font-black text-primary tracking-tight">No Active Assignments</h4>
@@ -150,7 +189,7 @@ const Projects = () => {
         )}
       </div>
 
-      <ProjectLogsModal
+      <EmployeeProjectActivityModal
         isOpen={!!selectedProject}
         onClose={() => setSelectedProject(null)}
         project={selectedProject}

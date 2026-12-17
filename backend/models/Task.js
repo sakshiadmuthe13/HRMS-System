@@ -32,6 +32,10 @@ const taskSchema = new mongoose.Schema({
   referenceUrl: { type: String, default: "" },
   attachmentUrl: { type: String },
   attachmentName: { type: String },
+  attachments: [{
+    url: { type: String, required: true },
+    name: { type: String, required: true },
+  }],
 });
 
 const Task = mongoose.model("Task", taskSchema);

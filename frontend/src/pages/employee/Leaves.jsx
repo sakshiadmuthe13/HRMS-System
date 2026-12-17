@@ -55,6 +55,18 @@ const calcTotalDays = (start, end) => {
   return differenceInCalendarDays(e, s) + 1;
 };
 
+const calcAppliedLeaveDays = (leaves) =>
+  (leaves || []).reduce((total, leave) => {
+    if (leave.status === "Cancelled") return total;
+    const savedDays = Number(leave.totalDays);
+    const requestedDays = Number.isFinite(savedDays) && savedDays > 0
+      ? savedDays
+      : leave.halfDay
+        ? 0.5
+        : calcTotalDays(leave.fromDate, leave.toDate);
+    return total + requestedDays;
+  }, 0);
+
 const calcApprovedDaysThisYear = (leaves) => {
   const now = new Date();
   const yearStart = startOfYear(now);
@@ -77,9 +89,10 @@ const Leaves = () => {
   const [leaves, setLeaves] = useState([]);
   const [leaveAllowance, setLeaveAllowance] = useState(12);
   const [remainingPaid, setRemainingPaid] = useState(12);
-  const [, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [approvedUsedDays, setApprovedUsedDays] = useState(null);
   const [unpaidUsedDays, setUnpaidUsedDays] = useState(null);
+  const [salaryPaymentStatus, setSalaryPaymentStatus] = useState("");
   const role = localStorage.getItem("role");
   const [form, setForm] = useState({ fromDate: "", toDate: "", leaveType: "Other", reason: "", halfDay: false, halfDayType: "first_half" });
   const [editing, setEditing] = useState(null);
@@ -91,11 +104,17 @@ const Leaves = () => {
 
   const fetchMyLeaves = async () => {
     try {
-      setLoading(true);
       const res = await fetchJson("/employee/leave/my");
-      const { leaves: list = [], leaveAllowance: allowance = 12, approvedUsedDays: srvApprovedUsed = null, unpaidUsedDays: srvUnpaidUsed = null } = res || {};
+      const {
+        leaves: list = [],
+        leaveAllowance: allowance = 12,
+        approvedUsedDays: srvApprovedUsed = null,
+        unpaidUsedDays: srvUnpaidUsed = null,
+        salaryPaymentStatus: paymentStatus = "",
+      } = res || {};
       setLeaves(list);
       setLeaveAllowance(allowance);
+      setSalaryPaymentStatus(paymentStatus);
       if (srvApprovedUsed !== null) setApprovedUsedDays(srvApprovedUsed);
       if (srvUnpaidUsed !== null) setUnpaidUsedDays(srvUnpaidUsed);
       const used = srvApprovedUsed !== null ? srvApprovedUsed : calcApprovedDaysThisYear(list);
@@ -184,6 +203,15 @@ const Leaves = () => {
   const approvedUsed = approvedUsedDays ?? calcApprovedDaysThisYear(leaves);
   const paidUsed = Math.min(approvedUsed, leaveAllowance);
   const unpaidUsed = unpaidUsedDays ?? Math.max(0, approvedUsed - leaveAllowance);
+  const isUnpaidEmployee = String(salaryPaymentStatus).trim().toLowerCase() === "unpaid";
+  const summaryCards = isUnpaidEmployee
+    ? [{ label: "Total Applied Leave", val: calcAppliedLeaveDays(leaves), icon: <Calendar size={18} />, desc: "Total leave days applied" }]
+    : [
+        { label: "Annual Allowance", val: leaveAllowance, icon: <Calendar size={18} />, desc: "Total paid days per year" },
+        { label: "Utilized Days", val: paidUsed, icon: <CheckCircle2 size={18} />, desc: "Approved paid leave" },
+        { label: "Remaining Balance", val: remainingPaid, icon: <Calendar size={18} />, desc: "Paid days available" },
+        { label: "Unpaid Days", val: unpaidUsed, icon: <AlertTriangle size={18} />, desc: "Exceeded allowance" },
+      ];
 
   return (
     <div className="animate-fadeIn space-y-6 max-w-6xl mx-auto">
@@ -204,13 +232,23 @@ const Leaves = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Annual Allowance", val: leaveAllowance, icon: <Calendar size={18} />, desc: "Total paid days per year" },
-          { label: "Utilized Days", val: paidUsed, icon: <CheckCircle2 size={18} />, desc: "Approved paid leave" },
-          { label: "Remaining Balance", val: remainingPaid, icon: <Calendar size={18} />, desc: "Paid days available" },
-          { label: "Unpaid Days", val: unpaidUsed, icon: <AlertTriangle size={18} />, desc: "Exceeded allowance" },
-        ].map((stat, i) => (
+      <div
+        aria-busy={loading}
+        className={`grid grid-cols-1 gap-4 ${loading || isUnpaidEmployee ? "sm:max-w-sm" : "sm:grid-cols-2 lg:grid-cols-4"}`}
+      >
+        {loading ? (
+          <div
+            role="status"
+            aria-label="Loading leave summary"
+            className="relative min-h-[150px] overflow-hidden rounded-2xl border border-border bg-surface px-4 py-4 shadow-sm animate-pulse"
+          >
+            <span className="sr-only">Loading leave summary</span>
+            <div className="h-9 w-9 rounded-xl bg-primary/10" />
+            <div className="mt-6 h-7 w-14 rounded bg-primary/10" />
+            <div className="mt-2 h-4 w-36 rounded bg-primary/10" />
+            <div className="mt-3 h-3 w-44 rounded bg-primary/10" />
+          </div>
+        ) : summaryCards.map((stat, i) => (
           <Motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}

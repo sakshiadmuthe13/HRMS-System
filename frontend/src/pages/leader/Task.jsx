@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, Layout, User, Clock, AlertCircle, Send, History, Filter, ClipboardCheck, ExternalLink, FileText, Paperclip } from "lucide-react";
+import { CheckCircle2, Layout, Clock, AlertCircle, Send, History, Filter, ClipboardCheck, Paperclip, Plus } from "lucide-react";
 import AdminSelect from "../../components/AdminSelect";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -24,14 +24,22 @@ const fetchJson = async (path, opts = {}) => {
 };
 
 const apiGet = (p) => fetchJson(p);
+const getTaskAttachments = (task) =>
+  Array.isArray(task?.attachments) && task.attachments.length
+    ? task.attachments
+    : task?.attachmentUrl
+      ? [{ url: task.attachmentUrl, name: task.attachmentName || "View Attachment" }]
+      : [];
+
 export default function AssignTaskPage() {
   const [projects, setProjects] = useState([]);
   const [teammates, setTeammates] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [isTaskFormOpen, setIsTaskFormOpen] = useState(false);
 
-  const [form, setForm] = useState({ project: "", assignedTo: "", description: "", deadline: "", file: null });
+  const [form, setForm] = useState({ project: "", assignedTo: "", description: "", deadline: "", files: [] });
 
   useEffect(() => { fetchProjects(); fetchMyTasks(); }, []);
 
@@ -65,9 +73,7 @@ export default function AssignTaskPage() {
       if (form.deadline) {
         formData.append("deadline", new Date(form.deadline).toISOString());
       }
-      if (form.file) {
-        formData.append("file", form.file);
-      }
+      form.files.forEach((file) => formData.append("files", file));
 
       const token = localStorage.getItem("token") || sessionStorage.getItem("token");
       const headers = {};
@@ -85,8 +91,9 @@ export default function AssignTaskPage() {
         throw new Error(text?.message || res.statusText || "API error");
       }
 
-      setForm({ project: "", assignedTo: "", description: "", deadline: "", file: null });
+      setForm({ project: "", assignedTo: "", description: "", deadline: "", files: [] });
       await fetchMyTasks();
+      setIsTaskFormOpen(false);
       setSuccessMessage("Task assigned successfully.");
     } catch (e) { setSuccessMessage(e.message); }
     finally { setLoading(false); }
@@ -107,13 +114,20 @@ export default function AssignTaskPage() {
       </div>
 
       {/* Task Dispatcher Form */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+      {isTaskFormOpen && <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3 border-b border-gray-100 pb-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Layout size={20} /></div>
           <div>
             <h3 className="text-lg font-black tracking-tight text-primary">New Task</h3>
             <p className="text-xs font-medium text-secondary">Create and assign a task to your team member.</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsTaskFormOpen(false)}
+            className="ml-auto rounded-xl border border-gray-200 px-4 py-2 text-xs font-bold text-secondary transition hover:border-primary/30 hover:text-primary"
+          >
+            Cancel
+          </button>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -174,9 +188,39 @@ export default function AssignTaskPage() {
             <label className="block text-[11px] font-bold uppercase tracking-wider text-secondary">Attachment</label>
             <label className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm font-semibold text-primary transition-all hover:border-primary/30 hover:bg-primary/5">
               <Paperclip size={16} />
-              <span className="truncate text-xs">{form.file ? form.file.name : "Upload File (Optional)"}</span>
-              <input type="file" onChange={e => setForm(f => ({ ...f, file: e.target.files[0] }))} className="hidden" />
+              <span className="truncate text-xs">{form.files.length ? `${form.files.length} file${form.files.length === 1 ? "" : "s"} selected` : "Upload Files (Optional)"}</span>
+              <input
+                type="file"
+                multiple
+                onChange={(event) => {
+                  const selectedFiles = Array.from(event.target.files || []);
+                  if (form.files.length + selectedFiles.length > 5) {
+                    setSuccessMessage("You can attach up to 5 files.");
+                  }
+                  const availableSlots = Math.max(0, 5 - form.files.length);
+                  setForm((current) => ({ ...current, files: [...current.files, ...selectedFiles.slice(0, availableSlots)] }));
+                  event.target.value = "";
+                }}
+                className="hidden"
+              />
             </label>
+            {form.files.length > 0 && (
+              <ul className="space-y-1 pt-1">
+                {form.files.map((file, index) => (
+                  <li key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5 text-xs text-secondary">
+                    <span className="min-w-0 truncate" title={file.name}>{file.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${file.name}`}
+                      onClick={() => setForm((current) => ({ ...current, files: current.files.filter((_, fileIndex) => fileIndex !== index) }))}
+                      className="shrink-0 font-bold text-red-500 hover:text-red-700"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex items-end md:col-start-3">
@@ -185,6 +229,17 @@ export default function AssignTaskPage() {
             </button>
           </div>
         </div>
+      </div>}
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setIsTaskFormOpen((open) => !open)}
+          aria-expanded={isTaskFormOpen}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-secondary"
+        >
+          <Plus size={16} /> Create Task
+        </button>
       </div>
 
       {/* Operational Ledger */}
@@ -226,12 +281,16 @@ export default function AssignTaskPage() {
                           {t.project?.name && (
                             <p className="mt-0.5 text-[11px] font-medium text-secondary">Project: {t.project.name}</p>
                           )}
-                          {t.attachmentUrl && (
-                            <div className="mt-1.5 flex max-w-max items-center gap-1.5 rounded-lg border border-gray-100 bg-gray-50 px-2 py-1">
-                              <Paperclip size={11} className="text-primary" />
-                              <a href={t.attachmentUrl} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-primary hover:underline">
-                                {t.attachmentName || "View Attachment"}
-                              </a>
+                          {getTaskAttachments(t).length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {getTaskAttachments(t).map((attachment, index) => (
+                                <div key={`${attachment.url}-${index}`} className="flex max-w-max items-center gap-1.5 rounded-lg border border-gray-100 bg-gray-50 px-2 py-1">
+                                  <Paperclip size={11} className="text-primary" />
+                                  <a href={attachment.url} target="_blank" rel="noreferrer" className="max-w-[180px] truncate text-[10px] font-bold text-primary hover:underline">
+                                    {attachment.name || "View Attachment"}
+                                  </a>
+                                </div>
+                              ))}
                             </div>
                           )}
                         </div>

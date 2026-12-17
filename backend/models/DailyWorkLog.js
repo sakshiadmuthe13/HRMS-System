@@ -9,7 +9,7 @@ const logEntrySchema = new mongoose.Schema({
   linkUrl: { type: String, default: "" }, // Vercel / Deployed Link / Live Link
   attachmentUrl: { type: String, default: "" }, // Image / Screenshot URL
   attachments: [{ type: String }], // Array of Multiple Image URLs
-  status: { type: String, enum: ["In Progress", "Completed", "On Hold"], default: "Completed" },
+  status: { type: String, enum: ["In Progress", "Completed", "On Hold", "Error"], default: "Completed" },
   createdAt: { type: Date, default: Date.now }
 }, { _id: true });
 

@@ -2,6 +2,7 @@ import React, { useCallback, useState, useEffect } from "react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import { Clock, Calendar, X, ExternalLink, Image, CheckCircle2, User, Layers, FileText } from "lucide-react";
 import ProfileAvatar from "./ProfileAvatar";
+import AdminSelect, { AdminModuleScope } from "./AdminSelect";
 import { isLeaderRole } from "../utils/roleRouting";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
@@ -26,6 +27,9 @@ const fetchJson = async (path, opts = {}) => {
   return t ? JSON.parse(t) : null;
 };
 
+const getReferenceId = (reference) =>
+  String(reference && typeof reference === "object" ? reference._id || reference.id || "" : reference || "");
+
 export default function ProjectLogsModal({ isOpen, onClose, project }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -37,9 +41,37 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
   const fetchProjectLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const projId = project._id || project.id || project.projectId;
-      const res = await fetchJson(`${prefix}/work-logs?projectId=${projId}&date=all`);
-      setLogs(Array.isArray(res) ? res : []);
+      const projects = Array.isArray(project.projects) ? project.projects : [project];
+      const projectIds = [...new Set(projects.map(getReferenceId).filter(Boolean))];
+      if (projectIds.length === 0) {
+        setLogs([]);
+        return;
+      }
+
+      const results = await Promise.all(
+        projectIds.map((projectId) =>
+          fetchJson(`${prefix}/work-logs?projectId=${encodeURIComponent(projectId)}&date=all`)
+        )
+      );
+      const dailyLogs = new Map();
+      results.flat().forEach((dailyLog) => {
+        const userId = getReferenceId(dailyLog.user);
+        const key = dailyLog._id || `${userId}:${dailyLog.date}`;
+        const existing = dailyLogs.get(key);
+        if (existing) {
+          const entryIds = new Set(existing.entries.map((entry) => getReferenceId(entry)));
+          (dailyLog.entries || []).forEach((entry) => {
+            const entryId = getReferenceId(entry);
+            if (!entryIds.has(entryId)) {
+              existing.entries.push(entry);
+              entryIds.add(entryId);
+            }
+          });
+        } else {
+          dailyLogs.set(key, { ...dailyLog, entries: [...(dailyLog.entries || [])] });
+        }
+      });
+      setLogs([...dailyLogs.values()]);
     } catch (e) {
       console.error("Failed to load project work logs:", e);
       setLogs([]);
@@ -49,11 +81,19 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
   }, [prefix, project]);
 
   useEffect(() => {
+    setSelectedUserFilter("All");
     if (isOpen && project) fetchProjectLogs();
     else setLogs([]);
   }, [fetchProjectLogs, isOpen, project]);
 
   if (!isOpen || !project) return null;
+
+  const projectNamesById = new Map(
+    (project.projects || []).map((assignedProject) => [
+      getReferenceId(assignedProject),
+      assignedProject?.name,
+    ])
+  );
 
   // Flatten entries across user logs
   const allEntries = logs.flatMap((userLog) =>
@@ -61,6 +101,10 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
       ...entry,
       user: userLog.user,
       date: userLog.date,
+      projectName:
+        entry.project?.name ||
+        projectNamesById.get(getReferenceId(entry.project)) ||
+        projectNamesById.get(getReferenceId(entry.task?.project)),
     }))
   ).sort((a, b) => new Date(b.date + " " + (b.createdAt || "")) - new Date(a.date + " " + (a.createdAt || "")));
 
@@ -120,20 +164,25 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
             </div>
 
             {uniqueUsers.length > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <span className="text-xs font-bold text-secondary uppercase tracking-widest">Filter Member:</span>
-                <select
-                  value={selectedUserFilter}
-                  onChange={(e) => setSelectedUserFilter(e.target.value)}
-                  className="p-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-primary outline-none focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="All">All Team Members ({uniqueUsers.length})</option>
-                  {uniqueUsers.map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.name} ({u.position || "Member"})
-                    </option>
-                  ))}
-                </select>
+                <div className="w-full sm:w-64">
+                  <AdminModuleScope>
+                    <AdminSelect
+                      value={selectedUserFilter}
+                      onChange={(event) => setSelectedUserFilter(event.target.value)}
+                      aria-label="Filter project logs by team member"
+                      className="w-full"
+                    >
+                      <option value="All">All Team Members ({uniqueUsers.length})</option>
+                      {uniqueUsers.map((u) => (
+                        <option key={u._id} value={u._id}>
+                          {u.name} ({u.position || "Member"})
+                        </option>
+                      ))}
+                    </AdminSelect>
+                  </AdminModuleScope>
+                </div>
               </div>
             )}
           </div>
@@ -185,6 +234,11 @@ export default function ProjectLogsModal({ isOpen, onClose, project }) {
                   {entry.task && (
                     <div className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100 w-fit">
                       🎯 Task: {entry.task.description || entry.task}
+                    </div>
+                  )}
+                  {project.isTeamLogs && entry.projectName && (
+                    <div className="text-xs font-bold text-primary bg-primary/5 px-3 py-1.5 rounded-xl border border-primary/10 w-fit">
+                      Project: {entry.projectName}
                     </div>
                   )}
 

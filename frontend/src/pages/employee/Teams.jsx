@@ -1,8 +1,6 @@
 import { motion as Motion } from "framer-motion";
 import React, { useState, useEffect } from "react";
-import { Users, Crown, User, Shield, ArrowRight, UserCheck, Search, Layout, MoreHorizontal } from "lucide-react";
-
-import ProjectLogsModal from "../../components/ProjectLogsModal";
+import { Users, UserCheck, Layout, MoreHorizontal } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 
@@ -27,7 +25,6 @@ const fetchJson = async (path, opts = {}) => {
 const Teams = () => {
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedProject, setSelectedProject] = useState(null);
 
   useEffect(() => {
     const fetchMyTeams = async () => {
@@ -78,7 +75,7 @@ const Teams = () => {
 
             <div className="p-5 space-y-5">
               <div className="flex items-center gap-3 p-4 bg-primary/5 rounded-xl border border-primary/10">
-                <div className="w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-primary"><Crown size={20} /></div>
+                <div className="w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-primary"><UserCheck size={20} /></div>
                 <div>
                   <div className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">Team Architect</div>
                   <div className="text-sm font-semibold text-text">{team.leader?.name || "System Managed"}</div>
@@ -98,14 +95,8 @@ const Teams = () => {
               </div>
             </div>
 
-            <div className="p-4 bg-background/50 border-t border-border flex justify-between items-center px-5">
+            <div className="p-4 bg-background/50 border-t border-border flex items-center px-5">
               <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">{team.members?.length || 0} active members</span>
-              <button
-                onClick={() => setSelectedProject({ _id: team._id || team.project?._id, name: team.name })}
-                className="flex items-center gap-2 text-[10px] font-bold text-primary uppercase tracking-wider group-hover:gap-4 transition-all hover:text-blue-600"
-              >
-                Project Logs <ArrowRight size={11} />
-              </button>
             </div>
           </Motion.div>
         )) : (
@@ -117,11 +108,6 @@ const Teams = () => {
         )}
       </div>
 
-      <ProjectLogsModal
-        isOpen={!!selectedProject}
-        onClose={() => setSelectedProject(null)}
-        project={selectedProject}
-      />
     </div>
   );
 };

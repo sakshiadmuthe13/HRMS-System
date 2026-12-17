@@ -48,6 +48,12 @@ const fetchJson = async (path, opts = {}) => {
 };
 
 const STATUS_OPTIONS = ["All", "Pending", "In Progress", "R&D", "Development", "Under Testing", "Completed", "Delayed"];
+const getTaskAttachments = (task) =>
+  Array.isArray(task?.attachments) && task.attachments.length
+    ? task.attachments
+    : task?.attachmentUrl
+      ? [{ url: task.attachmentUrl, name: task.attachmentName || "View Attachment" }]
+      : [];
 
 const statusStyle = (status) => {
   switch (status) {
@@ -442,12 +448,16 @@ export default function AdminTasksPage({ readOnly = false, initialStatus = "All"
                           </a>
                         </div>
                       )}
-                      {task.attachmentUrl && (
-                        <div className="mt-1 flex items-center gap-1.5">
-                          <Image size={12} className="text-purple-500 shrink-0" />
-                          <a href={task.attachmentUrl} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-purple-600 hover:underline">
-                            View Attachment
-                          </a>
+                      {getTaskAttachments(task).length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {getTaskAttachments(task).map((attachment, index) => (
+                            <div key={`${attachment.url}-${index}`} className="flex items-center gap-1.5">
+                              <Image size={12} className="shrink-0 text-purple-500" />
+                              <a href={attachment.url} target="_blank" rel="noreferrer" className="max-w-[200px] truncate text-[11px] font-bold text-purple-600 hover:underline">
+                                {attachment.name || "View Attachment"}
+                              </a>
+                            </div>
+                          ))}
                         </div>
                       )}
                       {task.status === "Completed" && (task.completionDescription || task.deployedLink) && (

@@ -1,1 +1,41 @@
 @import "tailwindcss";
+
+.Toastify__toast.Toastify__toast--success {
+  --toastify-icon-color-success: #12637e;
+  --toastify-color-progress-success: linear-gradient(90deg, #12637e, #1a9dc2);
+  background: linear-gradient(135deg, #ffffff 0%, #f2fbfd 100%);
+  border: 1px solid rgba(26, 157, 194, 0.22);
+  border-inline-start: 4px solid #12637e;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(18, 99, 126, 0.16);
+  color: #164e63;
+}
+
+.Toastify__toast--success .Toastify__toast-body {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.Toastify__toast--success .Toastify__close-button--light {
+  color: #12637e;
+  opacity: 0.65;
+}
+
+.Toastify__toast--success .Toastify__close-button--light:hover {
+  opacity: 1;
+}
+
+.Toastify__toast--success .Toastify__progress-bar--wrp {
+  height: 3px;
+}
+
+[data-theme="dark"] .Toastify__toast.Toastify__toast--success {
+  background: linear-gradient(135deg, #111827 0%, #122a35 100%);
+  border-color: rgba(26, 157, 194, 0.35);
+  color: #e5f7fb;
+}
+
+[data-theme="dark"] .Toastify__toast--success .Toastify__close-button--light {
+  color: #8bd5e8;
+}
