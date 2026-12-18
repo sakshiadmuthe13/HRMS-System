@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import AdminSelect from "../../components/AdminSelect";
 import { toast } from "react-toastify";
-import jsPDF from "jspdf";
+import { generatePerformanceReportPdf } from "../../utils/performanceReportPdf";
 import { 
   Download, 
   User as UserIcon, 
@@ -119,10 +119,11 @@ const ReportsPage = () => {
   });
   const [displayStartDate, setDisplayStartDate] = useState("");
   const [displayEndDate, setDisplayEndDate] = useState("");
-  const [leaveStats, setLeaveStats] = useState({ paid: 0, unpaid: 0 });
+  const [leaveStats, setLeaveStats] = useState(null);
+  const [generatingPdf, setGeneratingPdf] = useState(false);
   const reportRequestRef = useRef(0);
   const aggregateRequestRef = useRef(0);
-  const isRoleSpecificReport = ["tech-lead", "ba", "sales-executive"].includes(reportTypeForUser(selectedUser) || selectedRole);
+  const isRoleSpecificReport = ["team-lead", "tech-lead", "ba", "sales-executive"].includes(reportTypeForUser(selectedUser) || selectedRole);
 
   const reportUsers = useMemo(() => {
     const category = REPORT_CATEGORIES.find((item) => item.id === selectedRole);
@@ -301,7 +302,9 @@ const ReportsPage = () => {
   }, [reportUsers, selectedEmployeeId, usersLoading, filters.startDate, filters.endDate, filters.projectStatus, buildReportRequest]);
 
   useEffect(() => {
+    let active = true;
     const run = async () => {
+      setLeaveStats(null);
       if (!reportData?.user?._id) return;
       const now = new Date();
       const ys = new Date(now.getFullYear(), 0, 1);
@@ -318,105 +321,38 @@ const ReportsPage = () => {
         if (end < start) continue;
         used += Math.floor((end - start) / 86400000) + 1;
       }
-      let allowance = 12;
       try {
         const info = await apiGet(`/admin/users/${reportData.user._id}/leave-info`);
-        if (info && typeof info.leaveAllowance === "number") allowance = info.leaveAllowance;
-      } catch { /* Keep the existing report when a refresh fails. */ }
-      const paid = Math.min(used, allowance);
-      const unpaid = Math.max(0, used - allowance);
-      setLeaveStats({ paid, unpaid });
+        if (active && typeof info?.leaveAllowance === "number") {
+          setLeaveStats({
+            userId: reportData.user._id,
+            paid: Math.min(used, info.leaveAllowance),
+            unpaid: Math.max(0, used - info.leaveAllowance),
+          });
+        }
+      } catch {
+        if (active) toast.error("Paid and unpaid leave totals are unavailable");
+      }
     };
     run();
+    return () => { active = false; };
   }, [reportData]);
 
-  const generatePDF = () => {
+  const generatePDF = async () => {
     if (!reportData) return;
-    const doc = new jsPDF();
-    let yPosition = 20;
-    doc.setFontSize(18);
-    doc.text(`${reportData.user.position || "Employee"} Performance Report`, 20, yPosition);
-    yPosition += 10;
-    doc.setFontSize(14);
-    doc.text(`Name: ${reportData.user.name}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Role: ${reportRoleLabel(reportData.user)}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Email: ${reportData.user.email}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`ID: ${reportData.user._id}`, 20, yPosition);
-    yPosition += 15;
-    doc.setFontSize(16);
-    doc.text("Attendance Summary", 20, yPosition);
-    yPosition += 10;
-    doc.setFontSize(12);
-    doc.text(`Attendance Check-ins: ${reportData.performanceSummary.totalAttendance}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Present Days: ${reportData.performanceSummary.presentDays}`, 20, yPosition);
-    yPosition += 10;
-    const overtimeCount = (reportData.attendances || []).filter(a => {
-      const s = (a.status || '').toLowerCase();
-      return s === 'over-time' || s === 'overtime';
-    }).length;
-    doc.text(`Overtime Days: ${overtimeCount}`, 20, yPosition);
-    yPosition += 15;
-    doc.setFontSize(16);
-    doc.text("Leave History", 20, yPosition);
-    yPosition += 10;
-    doc.setFontSize(12);
-    reportData.leaves.slice(0, 10).forEach((leave, index) => {
-      if (yPosition > 270) { doc.addPage(); yPosition = 20; }
-      doc.text(`${index + 1}. ${leave.reason} (${new Date(leave.fromDate).toLocaleDateString()} - ${new Date(leave.toDate).toLocaleDateString()}) - ${leave.status}`, 20, yPosition);
-      yPosition += 8;
-    });
-    yPosition += 10;
-    doc.setFontSize(16);
-    doc.text("Project Assignments", 20, yPosition);
-    yPosition += 10;
-    doc.setFontSize(12);
-    reportData.projects.forEach((project, index) => {
-      if (yPosition > 270) { doc.addPage(); yPosition = 20; }
-      doc.text(`${index + 1}. ${project.name} - ${project.status}`, 20, yPosition);
-      yPosition += 8;
-    });
-    if (isRoleSpecificReport) {
-      yPosition += 10;
-      if (yPosition > 260) { doc.addPage(); yPosition = 20; }
-      doc.setFontSize(16);
-      doc.text("Work Activity", 20, yPosition);
-      yPosition += 10;
-      doc.setFontSize(10);
-      const activityRows = (reportData.workLogs || []).flatMap((log) =>
-        (log.entries || []).map((entry) => ({ ...entry, date: log.date }))
-      );
-      activityRows.slice(0, 30).forEach((entry) => {
-        if (yPosition > 275) { doc.addPage(); yPosition = 20; }
-        const activityText = `${entry.date} | ${entry.timeSlot} | ${entry.activity} | ${entry.status}`;
-        const wrapped = doc.splitTextToSize(activityText, 170);
-        doc.text(wrapped, 20, yPosition);
-        yPosition += wrapped.length * 5 + 2;
+    setGeneratingPdf(true);
+    try {
+      await generatePerformanceReportPdf(reportData, {
+        leaveStats: leaveStats?.userId === reportData.user._id ? leaveStats : null,
+        logoUrl: `${import.meta.env.BASE_URL}qirotech-full-logo.png`,
       });
-      if (!activityRows.length) {
-        doc.text("No work activity entries found for this reporting period.", 20, yPosition);
-        yPosition += 8;
-      }
+      toast.success("PDF downloaded successfully!");
+    } catch (error) {
+      console.error("Failed to generate performance report PDF:", error);
+      toast.error(error.message || "Failed to generate PDF");
+    } finally {
+      setGeneratingPdf(false);
     }
-    yPosition += 15;
-    doc.setFontSize(16);
-    doc.text("Performance Summary", 20, yPosition);
-    yPosition += 10;
-    doc.setFontSize(12);
-    doc.text(`Total Tasks Assigned: ${reportData.performanceSummary.totalTasks}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Completed Tasks: ${reportData.performanceSummary.completedTasks}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Delayed Tasks: ${reportData.performanceSummary.delayedTasks}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Paid Leaves: ${leaveStats.paid}`, 20, yPosition);
-    yPosition += 10;
-    doc.text(`Unpaid Leaves: ${leaveStats.unpaid}`, 20, yPosition);
-    doc.save(`${reportData.user.name}_report.pdf`);
-    toast.success("PDF downloaded successfully!");
   };
 
   const clearReportFilters = () => {
@@ -647,7 +583,7 @@ const ReportsPage = () => {
           </div>
           <div className="flex items-end gap-2">
             <button type="button" onClick={() => selectedUser ? fetchUserData(selectedUser) : null} disabled={!selectedUser || loading} title="Refresh individual report" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--color-secondary)] disabled:cursor-not-allowed disabled:opacity-50"><Search size={17} /> Refresh</button>
-            {selectedUser && <button type="button" onClick={generatePDF} disabled={!reportData} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-secondary)] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary disabled:opacity-50"><Download size={17} /> PDF</button>}
+            {selectedUser && <button type="button" onClick={generatePDF} disabled={!reportData || generatingPdf} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-secondary)] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary disabled:opacity-50"><Download size={17} /> {generatingPdf ? "Generating…" : "PDF"}</button>}
           </div>
         </section>
 

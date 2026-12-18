@@ -19,6 +19,7 @@ import {
   getTodayCelebrations,
   getHolidaysForEmployee,
   addWorkLogEntry,
+  getWorkLogAvailability,
   getWorkLogs,
   updateWorkLogEntry,
 } from "../controllers/employeeController.js";
@@ -61,6 +62,7 @@ router.put("/profile", protectEmployee, handleMultipleUploads, updateMyProfile);
 
 // work logs
 router.post("/work-logs", protectEmployee, uploadAnyFiles, uploadFilesToImageKit, addWorkLogEntry);
+router.get("/work-logs/availability", protectEmployee, getWorkLogAvailability);
 router.get("/work-logs", protectEmployee, getWorkLogs);
 router.put("/work-logs/:userId/:entryId", protectEmployee, updateWorkLogEntry);
 

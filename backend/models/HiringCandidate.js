@@ -5,6 +5,16 @@ const logSchema = new mongoose.Schema({
   text: { type: String, required: true },
 });
 
+const interviewDecisionSchema = new mongoose.Schema(
+  {
+    interviewer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    decision: { type: String, enum: ["Selected", "Rejected", "On Hold"], required: true },
+    notes: { type: String, trim: true, default: "" },
+    timestamp: { type: Date, default: Date.now, required: true },
+  },
+  { _id: false }
+);
+
 const hiringCandidateSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
@@ -13,6 +23,14 @@ const hiringCandidateSchema = new mongoose.Schema(
     source: { type: String, required: true },
     role: { type: String, required: true },
     vacancy: { type: mongoose.Schema.Types.ObjectId, ref: "Vacancy" },
+    interviewers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    interviewScheduledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    interviewStatus: {
+      type: String,
+      enum: ["Scheduled", "Completed", "Cancelled"],
+      default: null,
+    },
+    interviewDecisions: { type: [interviewDecisionSchema], default: [] },
     resumeUrl: { type: String, default: "#" },
     notes: { type: String, default: "" },
     dateAdded: { type: Date, default: Date.now },

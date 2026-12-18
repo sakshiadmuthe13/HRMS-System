@@ -1,4 +1,5 @@
 import { startOfDay, endOfDay, format, startOfYear, endOfYear, differenceInCalendarDays } from "date-fns";
+import mongoose from "mongoose";
 import Attendance from "../models/Attendance.js";
 import Team from "../models/Team.js";
 import Project from "../models/Project.js";
@@ -10,6 +11,7 @@ import { sendMail } from "../config/nodemailer.js";
 import Holiday from "../models/Holiday.js";
 import { createNotification } from "./notificationController.js";
 import { notifyProfileDocumentUpload } from "../utils/profileDocumentNotifications.js";
+import { addTaskProgressToProjects, calculateProjectTaskProgress } from "../utils/projectTaskProgress.js";
 
 // ---------------- Celebrations ------------------
 // Helpers to compute today's IST date parts and query users
@@ -567,7 +569,14 @@ export const getProjectsForEmployee = async (req, res) => {
     const employeeTeamIds = await getEmployeeTeams(employeeId);
     
     // Also find projects where tasks are assigned to employee
-    const taskProjectIds = await Task.find({ assignedTo: employeeId }).distinct("project");
+    const employeeTasks = await Task.find({ assignedTo: employeeId })
+      .select("_id project status")
+      .lean();
+    const taskProjectIds = Array.from(new Map(
+      employeeTasks
+        .filter((task) => task.project)
+        .map((task) => [String(task.project), task.project])
+    ).values());
 
     const projects = await Project.find({
       $or: [
@@ -579,43 +588,36 @@ export const getProjectsForEmployee = async (req, res) => {
       populate: { path: "members leader", select: "name position email" }
     });
 
-    // Calculate real-time progress & collect members for each project
-    const updatedProjects = await Promise.all(
-      projects.map(async (proj) => {
-        const pObj = proj.toObject();
-        
-        const totalTasks = await Task.countDocuments({ project: proj._id });
-        const completedTasks = await Task.countDocuments({ project: proj._id, status: "Completed" });
-        
-        // Prioritize explicit completion percentage added by Manager/Admin/TL if present
-        const calcProgress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-        pObj.completion = (typeof proj.completion === "number" && proj.completion > 0)
-          ? proj.completion
-          : (calcProgress > 0 ? calcProgress : (proj.status === "Completed" ? 100 : (proj.completion || 0)));
-        if (pObj.completion >= 100) {
-          pObj.status = "Completed";
-        }
-
-        pObj.totalTasks = totalTasks;
-        pObj.completedTasks = completedTasks;
-
-        // Collect team members
-        const membersSet = new Map();
-        if (Array.isArray(proj.assignedTeams)) {
-          proj.assignedTeams.forEach((team) => {
-            if (team.leader && team.leader._id) membersSet.set(team.leader._id.toString(), team.leader);
-            if (Array.isArray(team.members)) {
-              team.members.forEach((m) => {
-                if (m && m._id) membersSet.set(m._id.toString(), m);
-              });
-            }
-          });
-        }
-        pObj.members = Array.from(membersSet.values());
-
-        return pObj;
-      })
-    );
+    const projectsWithProgress = await addTaskProgressToProjects(projects);
+    const employeeTasksByProject = new Map();
+    employeeTasks.forEach((task) => {
+      if (!task.project) return;
+      const projectId = String(task.project);
+      if (!employeeTasksByProject.has(projectId)) employeeTasksByProject.set(projectId, []);
+      employeeTasksByProject.get(projectId).push(task);
+    });
+    const updatedProjects = projectsWithProgress.map((project) => {
+      const membersSet = new Map();
+      if (Array.isArray(project.assignedTeams)) {
+        project.assignedTeams.forEach((team) => {
+          if (team.leader && team.leader._id) membersSet.set(team.leader._id.toString(), team.leader);
+          if (Array.isArray(team.members)) {
+            team.members.forEach((member) => {
+              if (member && member._id) membersSet.set(member._id.toString(), member);
+            });
+          }
+        });
+      }
+      const employeeTaskProgress = calculateProjectTaskProgress(
+        employeeTasksByProject.get(String(project._id)) || []
+      );
+      return {
+        ...project,
+        completedTasks: employeeTaskProgress.completedTasks,
+        totalTasks: employeeTaskProgress.totalTasks,
+        members: Array.from(membersSet.values()),
+      };
+    });
 
     res.status(200).json(updatedProjects);
   } catch (err) {
@@ -1246,42 +1248,129 @@ export const updateMyProfile = async (req, res) => {
   }
 };
 
-// Add or append a half-hourly work log entry for today
+const WORK_LOG_TIME_SLOTS = [
+  "09:00 AM - 10:00 AM",
+  "10:00 AM - 11:00 AM",
+  "11:00 AM - 12:00 PM",
+  "12:00 PM - 01:00 PM",
+  "01:00 PM - 02:00 PM",
+  "02:00 PM - 03:00 PM",
+  "03:00 PM - 04:00 PM",
+  "04:00 PM - 05:00 PM",
+  "05:00 PM - 06:00 PM",
+  "06:00 PM - 07:00 PM",
+  "07:00 PM - 08:00 PM"
+];
+
+const isValidWorkLogDate = (date) => {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsedDate = new Date(`${date}T00:00:00.000Z`);
+  return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+};
+
+const getTodayWorkLogDate = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+  const dateParts = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+};
+
+const getAuthenticatedWorkLogUserId = (req, res) => {
+  const userId = String(req.user?._id || "");
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    res.status(400).json({ message: "Invalid employee ID" });
+    return null;
+  }
+  return userId;
+};
+
+// Return the submitted slots for one authenticated employee and date.
+export const getWorkLogAvailability = async (req, res) => {
+  try {
+    const userId = getAuthenticatedWorkLogUserId(req, res);
+    if (!userId) return;
+    const { date } = req.query;
+    if (!isValidWorkLogDate(date)) {
+      return res.status(400).json({ message: "A valid activity date is required (YYYY-MM-DD)" });
+    }
+
+    const dailyLog = await DailyWorkLog.findOne({ user: userId, date })
+      .select("entries.timeSlot")
+      .lean();
+    const submittedTimeSlots = Array.from(new Set(
+      (dailyLog?.entries || []).map((entry) => entry.timeSlot)
+    ));
+    return res.status(200).json({ date, submittedTimeSlots });
+  } catch (error) {
+    console.error("getWorkLogAvailability error:", error);
+    return res.status(500).json({ message: "Failed to fetch work log availability" });
+  }
+};
+
+// Add or append a half-hourly work log entry for the selected date.
 export const addWorkLogEntry = async (req, res) => {
   try {
-    const userId = req.user._id;
-    const { timeSlot, activity, projectId, taskId, linkUrl, status } = req.body;
-    const todayStr = new Date().toISOString().split("T")[0];
+    const userId = getAuthenticatedWorkLogUserId(req, res);
+    if (!userId) return;
+    const body = req.body || {};
+    const { timeSlot, activity, projectId, taskId, linkUrl, status } = body;
+    const date = body.date === undefined ? getTodayWorkLogDate() : body.date;
 
     if (!timeSlot || !activity) {
       return res.status(400).json({ message: "Time slot and activity are required" });
     }
+    if (!isValidWorkLogDate(date)) {
+      return res.status(400).json({ message: "A valid activity date is required (YYYY-MM-DD)" });
+    }
+    if (!WORK_LOG_TIME_SLOTS.includes(timeSlot)) {
+      return res.status(400).json({ message: "Invalid activity time slot" });
+    }
 
-    let dailyLog = await DailyWorkLog.findOne({ user: userId, date: todayStr });
-
-    if (!dailyLog) {
-      dailyLog = new DailyWorkLog({
-        user: userId,
-        date: todayStr,
-        entries: []
-      });
+    try {
+      await DailyWorkLog.updateOne(
+        { user: userId, date },
+        { $setOnInsert: { user: userId, date } },
+        { upsert: true }
+      );
+    } catch (error) {
+      // Another request may have created the unique user/date document concurrently.
+      if (error?.code !== 11000) throw error;
     }
 
     const uploadedAttachments = Array.isArray(req.imageUrls) ? req.imageUrls : (req.imageUrl ? [req.imageUrl] : []);
-
-    dailyLog.entries.push({
+    const entry = {
       timeSlot,
       activity,
       project: (projectId && projectId !== "null" && projectId !== "undefined" && projectId !== "") ? projectId : undefined,
       task: (taskId && taskId !== "null" && taskId !== "undefined" && taskId !== "") ? taskId : undefined,
-      linkUrl: linkUrl || req.body.deployedLink || "",
-      attachmentUrl: uploadedAttachments[0] || req.body.attachmentUrl || "",
+      linkUrl: linkUrl || body.deployedLink || "",
+      attachmentUrl: uploadedAttachments[0] || body.attachmentUrl || "",
       attachments: uploadedAttachments,
       // Normalize the former UI value so a stale open page still saves as Error.
       status: status === "Blocked" ? "Error" : (status || "Completed")
-    });
+    };
 
-    await dailyLog.save();
+    const dailyLog = await DailyWorkLog.findOneAndUpdate(
+      {
+        user: userId,
+        date,
+        entries: { $not: { $elemMatch: { timeSlot } } }
+      },
+      { $push: { entries: entry } },
+      { new: true, runValidators: true }
+    );
+    if (!dailyLog) {
+      const duplicate = await DailyWorkLog.exists({ user: userId, date, "entries.timeSlot": timeSlot });
+      if (duplicate) {
+        return res.status(409).json({ message: "This time slot has already been submitted for the selected date." });
+      }
+      throw new Error("Work log was not updated because its daily record could not be found");
+    }
+
     res.status(200).json({ message: "Hourly work log saved successfully", dailyLog });
   } catch (error) {
     console.error("addWorkLogEntry error:", error);

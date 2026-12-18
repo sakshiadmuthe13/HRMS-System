@@ -12,6 +12,7 @@ import mongoose from "mongoose";
 import { createNotification } from "./notificationController.js";
 import { generateAndSendSalarySlip, generateSalarySlipBuffer } from "../utils/salarySlipGenerator.js";
 import { calculateSalaryAttendance } from "../utils/salaryAttendanceCalculator.js";
+import { addTaskProgressToProjects } from "../utils/projectTaskProgress.js";
 import { startOfDay, endOfDay } from "date-fns";
 
 const getManagerVisibleUserIds = async (req) =>
@@ -87,7 +88,7 @@ export const createEmployeeAdmin = async (req, res) => {
     const {
       name, email, password, employeeId, phone, address, position, department, location,
       salary, bankName, bankAccount, bankIFSC, panNumber, pfNumber, uanNumber,
-      dateOfBirth, reportingManager, technicalReporting, administrativeReporting, leaveAllowance, pfEnabled
+      dateOfBirth, dateOfJoining, reportingManager, technicalReporting, administrativeReporting, leaveAllowance, pfEnabled
     } = req.body;
 
     const normalizedName = cleanOptionalString(name);
@@ -136,6 +137,7 @@ export const createEmployeeAdmin = async (req, res) => {
 
     // Only add optional fields if they have valid values
     if (dateOfBirth) employeeData.dateOfBirth = parseDateDMY(dateOfBirth);
+    if (dateOfJoining) employeeData.dateOfJoining = parseDateDMY(dateOfJoining);
     // Check for valid ObjectId values (not empty, not 'abc', not placeholder values)
     if (reportingManager && reportingManager !== '' && reportingManager !== 'abc' && mongoose.Types.ObjectId.isValid(reportingManager)) {
       employeeData.reportingManager = reportingManager;
@@ -197,6 +199,9 @@ export const updateEmployeeAdmin = async (req, res) => {
     // Parse dateOfBirth if present
     if (updates.dateOfBirth) {
       updates.dateOfBirth = parseDateDMY(updates.dateOfBirth);
+    }
+    if (updates.dateOfJoining !== undefined) {
+      updates.dateOfJoining = updates.dateOfJoining ? parseDateDMY(updates.dateOfJoining) : null;
     }
 
     // Handle empty string values for ObjectId references - convert to null
@@ -1083,8 +1088,8 @@ export const deleteTeam = async (req, res) => {
 export const getAllProjects = async (req, res) => {
   try {
     const projects = await Project.find().populate("assignedTeams");
-    const projectsWithEffectiveStatus = projects.map((project) => {
-      const projectData = project.toObject();
+    const projectsWithProgress = await addTaskProgressToProjects(projects);
+    const projectsWithEffectiveStatus = projectsWithProgress.map((projectData) => {
       if (Number(projectData.completion) >= 100) {
         projectData.status = "Completed";
       }
@@ -2093,14 +2098,15 @@ export const getDelayReport = async (req, res) => {
 export const getUserReportData = async (req, res) => {
   try {
     const { userId, startDate, endDate, projectStatus, reportType } = req.query;
-    const includeRoleWorkActivity = ["tech-lead", "ba", "sales-executive"].includes(reportType);
+    const includeRoleWorkActivity = ["team-lead", "tech-lead", "ba", "sales-executive"].includes(reportType);
+    const includeTeamPerformance = ["team-lead", "tech-lead"].includes(reportType);
 
     if (!userId) {
       return res.status(400).json({ message: "userId is required" });
     }
 
     // Get user details
-    const user = await User.findById(userId).select('name email role phone address position salary dateOfBirth');
+    const user = await User.findById(userId).select('name employeeId email role phone address position department salary dateOfBirth');
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -2195,31 +2201,55 @@ export const getUserReportData = async (req, res) => {
     const attendances = dayList.reverse(); // keep same descending order as earlier API
     const leaves = rawLeaves; // keep original leave objects for history
 
+    const reportTeams = includeTeamPerformance
+      ? await Team.find({ $or: [{ leader: userId }, { members: userId }] })
+          .populate("leader", "name email")
+          .populate("members", "name email position department role")
+          .lean()
+      : [];
+    const teamMemberIds = Array.from(new Set(
+      reportTeams.flatMap((team) => (team.members || []).map((member) => String(member._id)))
+    ));
+
     // Assigned projects
     let projects = [];
     const projectQuery = {};
     if (projectStatus) projectQuery.status = projectStatus;
     if (reportEnd) projectQuery.startDate = { $lte: reportEnd };
     if (reportStart) projectQuery.endDate = { $gte: reportStart };
-    if (user.role === 'leader') {
+    if (includeTeamPerformance) {
+      const teamIds = reportTeams.map((team) => team._id);
+      const teamProjectIds = reportTeams.flatMap((team) => team.projects || []);
+      if (teamIds.length || teamProjectIds.length) {
+        projects = await Project.find({
+          ...projectQuery,
+          $or: [
+            ...(teamIds.length ? [{ assignedTeams: { $in: teamIds } }] : []),
+            ...(teamProjectIds.length ? [{ _id: { $in: teamProjectIds } }] : []),
+          ],
+        })
+          .populate('assignedTeams', 'name')
+          .select('name status description startDate endDate completion');
+      }
+    } else if (user.role === 'leader') {
       // For leaders: projects where they are the leader of the team
       const teamsLed = await Team.find({ leader: userId }).select('_id');
       const teamIds = teamsLed.map(t => t._id);
       projects = await Project.find({ ...projectQuery, assignedTeams: { $in: teamIds } })
         .populate('assignedTeams', 'name')
-        .select('name status description startDate endDate');
+        .select('name status description startDate endDate completion');
     } else {
       // For employees: projects via teams where they are a member
       const teamsMember = await Team.find({ members: userId }).select('_id');
       const teamIds = teamsMember.map(t => t._id);
       projects = await Project.find({ ...projectQuery, assignedTeams: { $in: teamIds } })
         .populate('assignedTeams', 'name')
-        .select('name status description startDate endDate');
+        .select('name status description startDate endDate completion');
     }
 
     // Tasks
     let tasks = [];
-    if (user.role === 'leader') {
+    if (user.role === 'leader' || includeTeamPerformance) {
       // For leaders: tasks they assigned (assignedBy)
       const taskQuery = { assignedBy: userId };
       if (reportStart || reportEnd) {
@@ -2246,6 +2276,73 @@ export const getUserReportData = async (req, res) => {
         .sort({ assignedAt: -1 });
     }
 
+    let teamReport;
+    if (includeTeamPerformance) {
+      const memberIds = teamMemberIds.length ? teamMemberIds : [];
+      const teamTaskQuery = { assignedTo: { $in: memberIds } };
+      if (reportStart || reportEnd) {
+        teamTaskQuery.assignedAt = {};
+        if (reportStart) teamTaskQuery.assignedAt.$gte = reportStart;
+        if (reportEnd) teamTaskQuery.assignedAt.$lte = reportEnd;
+      }
+
+      const [teamTasks, teamAttendance, teamLeaves] = memberIds.length
+        ? await Promise.all([
+            Task.find(teamTaskQuery)
+              .populate('project', 'name')
+              .populate('assignedBy', 'name')
+              .populate('assignedTo', 'name')
+              .sort({ assignedAt: -1 })
+              .lean(),
+            Attendance.find({ user: { $in: memberIds }, date: { $gte: uStart, $lte: uEnd } })
+              .select('date checkIn checkOut')
+              .lean(),
+            Leave.find({ user: { $in: memberIds }, fromDate: { $lte: uEnd }, toDate: { $gte: uStart } })
+              .select('status')
+              .lean(),
+          ])
+        : [[], [], []];
+
+      const completedTeamTasks = teamTasks.filter((task) => task.status === "Completed").length;
+      const teamLeaveSummary = teamLeaves.reduce((summary, leave) => {
+        const status = (leave.status || "").toLowerCase();
+        summary.total += 1;
+        if (status === "approved") summary.approved += 1;
+        if (status === "pending") summary.pending += 1;
+        if (status === "rejected") summary.rejected += 1;
+        return summary;
+      }, { total: 0, approved: 0, pending: 0, rejected: 0 });
+      const holidayKeys = new Set(rawHolidays.map((holiday) => new Date(holiday.date).toISOString().slice(0, 10)));
+      teamReport = {
+        teams: reportTeams,
+        tasks: teamTasks,
+        performanceSummary: {
+          totalTasks: teamTasks.length,
+          completedTasks: completedTeamTasks,
+          pendingTasks: teamTasks.filter((task) => task.status === "Pending").length,
+          inProgressTasks: teamTasks.filter((task) =>
+            ["In Progress", "R&D", "Development", "Under Testing"].includes(task.status)
+          ).length,
+          delayedTasks: teamTasks.filter((task) => Number(task.delayCount) > 0).length,
+          completionRate: teamTasks.length
+            ? ((completedTeamTasks / teamTasks.length) * 100).toFixed(1)
+            : "0.0",
+        },
+        attendanceSummary: {
+          totalCheckIns: teamAttendance.filter((record) => Boolean(record.checkIn)).length,
+          presentDays: teamAttendance.filter((record) =>
+            Boolean(record.checkIn && record.checkOut) &&
+            !holidayKeys.has(new Date(record.date).toISOString().slice(0, 10))
+          ).length,
+          overtimeDays: teamAttendance.filter((record) =>
+            Boolean(record.checkIn) &&
+            holidayKeys.has(new Date(record.date).toISOString().slice(0, 10))
+          ).length,
+        },
+        leaveSummary: teamLeaveSummary,
+      };
+    }
+
     // Performance summary
     const totalTasks = tasks.length;
     const completedTasks = tasks.filter(t => t.status === 'Completed').length;
@@ -2270,6 +2367,8 @@ export const getUserReportData = async (req, res) => {
       ...(includeRoleWorkActivity ? { workActivityEntries, completedWorkActivities } : {})
     };
 
+    projects = await addTaskProgressToProjects(projects);
+
     res.json({
       user,
       attendances,
@@ -2277,7 +2376,8 @@ export const getUserReportData = async (req, res) => {
       projects,
       tasks,
       ...(includeRoleWorkActivity ? { workLogs } : {}),
-      performanceSummary
+      performanceSummary,
+      ...(teamReport ? { teamReport } : {})
     });
   } catch (err) {
     console.error("Error fetching user report data:", err);

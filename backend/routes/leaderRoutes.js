@@ -28,7 +28,11 @@ import {
   getTodayCelebrations,
   getHolidaysForLeader,
 } from "../controllers/leaderController.js";
-import { updateWorkLogEntry } from "../controllers/employeeController.js";
+import {
+  getAssignedInterviews,
+  submitInterviewDecision,
+} from "../controllers/hiringCandidateController.js";
+import { addWorkLogEntry, getWorkLogAvailability, updateWorkLogEntry } from "../controllers/employeeController.js";
 import {
   createTeam,
   updateTeam,
@@ -41,7 +45,7 @@ import {
   getAllEmployeesAdmin,
 } from "../controllers/adminController.js";
 import { denyAdminMutation, protectLeader, protectLeaderOrAdmin } from "../middleware/authMiddleware.js";
-import { handleMultipleUploads, uploadSingleFile, uploadToImageKit, uploadTaskAttachments, uploadTaskAttachmentsToImageKit } from "../middleware/uploadMiddleware.js";
+import { handleMultipleUploads, uploadSingleFile, uploadToImageKit, uploadAnyFiles, uploadFilesToImageKit, uploadTaskAttachments, uploadTaskAttachmentsToImageKit } from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
@@ -106,7 +110,13 @@ router.get("/celebrations/today", protectLeader, getTodayCelebrations);
 // holidays (shared with employees)
 router.get("/holidays", protectLeader, getHolidaysForLeader);
 
+// Assigned hiring interviews
+router.get("/hiring/assigned-interviews", protectLeader, getAssignedInterviews);
+router.patch("/hiring/candidates/:id/interview-decision", protectLeader, submitInterviewDecision);
+
 // work logs
+router.post("/work-logs", protectLeader, uploadAnyFiles, uploadFilesToImageKit, addWorkLogEntry);
+router.get("/work-logs/availability", protectLeader, getWorkLogAvailability);
 router.get("/work-logs", protectLeader, getLeaderDailyWorkLogs);
 router.put("/work-logs/:userId/:entryId", protectLeader, updateWorkLogEntry);
 

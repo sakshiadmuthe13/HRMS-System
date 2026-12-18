@@ -112,6 +112,7 @@ const emptyForm = {
   pfNumber: "",
   uanNumber: "",
   dateOfBirth: "",
+  dateOfJoining: "",
   salaryPaymentStatus: "Unpaid",
   salary: "",
   bankAccount: "",
@@ -475,6 +476,7 @@ const EmployeeManagementPage = ({
       ...user,
       password: "",
       dateOfBirth: formatDateDMY(user.dateOfBirth),
+      dateOfJoining: formatDateDMY(user.dateOfJoining),
       salary: user.salary ?? "",
       salaryPaymentStatus: user.salaryPaymentStatus || (user.salary != null ? "Paid" : "Unpaid"),
       pfEnabled: Boolean(user.pfEnabled),
@@ -561,6 +563,7 @@ const EmployeeManagementPage = ({
       administrativeReporting: form.administrativeReporting || null,
       technicalReporting: form.technicalReporting || null,
       dateOfBirth: form.dateOfBirth || null,
+      dateOfJoining: form.dateOfJoining || null,
     };
     if (!payload.password && editing !== "new") delete payload.password;
     if (payload.salaryPaymentStatus === "Unpaid") delete payload.salary;
@@ -873,7 +876,10 @@ const EmployeeManagementPage = ({
                 <Field label={`Password ${editing === "new" ? "*" : "(leave blank to keep current)"}`}>
                   <input required={editing === "new"} type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className={inputClass} autoComplete="new-password" />
                 </Field>
-                <Field label="Address" className="sm:col-span-2">
+                <Field label="Date of Joining">
+                  <DatePicker value={form.dateOfJoining || ""} onChange={(dateOfJoining) => setForm({ ...form, dateOfJoining })} />
+                </Field>
+                <Field label="Address" className="sm:col-span-2 lg:col-span-3">
                   <textarea rows={3} value={form.address || ""} onChange={(event) => setForm({ ...form, address: event.target.value })} className={textareaClass} autoComplete="street-address" />
                 </Field>
               </Section>

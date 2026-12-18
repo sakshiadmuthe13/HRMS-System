@@ -1,17 +1,55 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import AdminSelect from "./AdminSelect";
 import axios from "axios";
 import { format } from "date-fns";
-import { Plus, Edit2, Trash2, X, Users, CheckCircle2, AlertCircle, FileText, Briefcase } from "lucide-react";
+import { Plus, Edit2, Trash2, X, Users, CheckCircle2, AlertCircle, FileText, Briefcase, Search, CalendarDays } from "lucide-react";
 import { motion as Motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import DashboardKpiGrid from "./dashboard/DashboardKpiGrid";
+import { useNotifications } from "../contexts/useNotifications";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
+const normalizeRole = (value) => String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+const formatRoleLabel = (user) => {
+  const roleLabels = {
+    admin: "Admin",
+    hr: "HR",
+    leader: "Team Lead",
+    team_lead: "Team Lead",
+    tech_lead: "Tech Lead",
+  };
+  return roleLabels[normalizeRole(user?.position)] || roleLabels[normalizeRole(user?.role)] || user?.position || user?.role || "Interviewer";
+};
 
-export default function VacancyManagementPage({ readOnly = false, hideSubtitle = false }) {
+export default function VacancyManagementPage({
+  readOnly = false,
+  hideSubtitle = false,
+  initialHiringTab = "vacancies",
+}) {
+  const { hiringCandidateUpdate } = useNotifications();
+  const currentRole = normalizeRole(localStorage.getItem("role"));
+  const currentPosition = normalizeRole(localStorage.getItem("position"));
+  const isLeaderInterviewer = ["team_lead", "tech_lead"].includes(currentRole) ||
+    (currentRole === "leader" && ["team_lead", "tech_lead"].includes(currentPosition)) ||
+    (currentRole === "employee" && ["team_lead", "tech_lead"].includes(currentPosition));
   const [vacancies, setVacancies] = useState([]);
+  const [activeHiringTab, setActiveHiringTab] = useState(
+    initialHiringTab === "interviews" ? "interviews" : "vacancies"
+  );
+  const [assignedInterviews, setAssignedInterviews] = useState([]);
+  const [assignedInterviewsLoading, setAssignedInterviewsLoading] = useState(false);
+  const [assignedInterviewsError, setAssignedInterviewsError] = useState("");
+  const [interviewSearch, setInterviewSearch] = useState("");
+  const [interviewDateFilter, setInterviewDateFilter] = useState("");
+  const [interviewStatusFilter, setInterviewStatusFilter] = useState("");
+  const [interviewDetails, setInterviewDetails] = useState(null);
+  const [decisionModal, setDecisionModal] = useState(null);
+  const [decisionValue, setDecisionValue] = useState("Selected");
+  const [decisionNotes, setDecisionNotes] = useState("");
+  const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isSavingVacancy, setIsSavingVacancy] = useState(false);
+  const isSavingVacancyRef = useRef(false);
   const [showModal, setShowModal] = useState(false);
   const [editingVacancy, setEditingVacancy] = useState(null);
   const [confirmModal, setConfirmModal] = useState({
@@ -57,6 +95,34 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
     fetchVacancies();
   }, []);
 
+  const fetchAssignedInterviews = useCallback(async () => {
+    if (!isLeaderInterviewer) return;
+    try {
+      setAssignedInterviewsLoading(true);
+      setAssignedInterviewsError("");
+      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+      const response = await axios.get(`${API_BASE}/leader/hiring/assigned-interviews`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setAssignedInterviews(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      console.error("Error fetching assigned interviews:", error);
+      const message = error.response?.data?.message || "Failed to load assigned interviews.";
+      setAssignedInterviewsError(message);
+      toast.error(message);
+    } finally {
+      setAssignedInterviewsLoading(false);
+    }
+  }, [isLeaderInterviewer]);
+
+  useEffect(() => {
+    fetchAssignedInterviews();
+  }, [fetchAssignedInterviews]);
+
+  useEffect(() => {
+    if (hiringCandidateUpdate && isLeaderInterviewer) fetchAssignedInterviews();
+  }, [fetchAssignedInterviews, hiringCandidateUpdate, isLeaderInterviewer]);
+
   const fetchVacancies = async () => {
     try {
       setLoading(true);
@@ -80,6 +146,9 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSavingVacancyRef.current) return;
+    isSavingVacancyRef.current = true;
+    setIsSavingVacancy(true);
     try {
       const token = localStorage.getItem("token") || sessionStorage.getItem("token");
       if (editingVacancy) {
@@ -92,13 +161,19 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
         const res = await axios.post(`${API_BASE}/vacancies`, formData, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        setVacancies([res.data, ...vacancies]);
+        setVacancies((previous) => [
+          res.data,
+          ...previous.filter((vacancy) => String(vacancy._id) !== String(res.data._id)),
+        ]);
         toast.success("Vacancy created successfully");
       }
       closeModal();
     } catch (err) {
       console.error("Error saving vacancy:", err);
       toast.error(err.response?.data?.message || "Failed to save vacancy");
+    } finally {
+      isSavingVacancyRef.current = false;
+      setIsSavingVacancy(false);
     }
   };
 
@@ -176,6 +251,55 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
     });
   };
 
+  const filteredAssignedInterviews = assignedInterviews.filter((interview) => {
+    const query = interviewSearch.trim().toLowerCase();
+    const matchesSearch = !query ||
+      [interview.name, interview.role, interview.email]
+        .some((value) => String(value || "").toLowerCase().includes(query));
+    const matchesDate = !interviewDateFilter || interview.interviewScheduledDate === interviewDateFilter;
+    const matchesStatus = !interviewStatusFilter ||
+      (interview.interviewStatus || "Scheduled") === interviewStatusFilter;
+    return matchesSearch && matchesDate && matchesStatus;
+  });
+  const scheduledInterviewCount = assignedInterviews.filter(
+    (interview) => (interview.interviewStatus || "Scheduled") === "Scheduled"
+  ).length;
+
+  const formatInterviewDate = (date) => {
+    if (!date) return "Not scheduled";
+    const parsedDate = new Date(`${date}T00:00:00`);
+    return Number.isNaN(parsedDate.getTime()) ? date : format(parsedDate, "dd MMM yyyy");
+  };
+
+  const getInterviewStatusClasses = (status) => {
+    if (status === "Completed") return "border-green-200 bg-green-50 text-green-700";
+    if (status === "Cancelled") return "border-red-200 bg-red-50 text-red-700";
+    return "border-cyan-200 bg-cyan-50 text-[#12637E]";
+  };
+
+  const submitDecision = async () => {
+    if (!decisionModal) return;
+    setIsSubmittingDecision(true);
+    try {
+      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+      const response = await axios.patch(
+        `${API_BASE}/leader/hiring/candidates/${decisionModal._id}/interview-decision`,
+        { decision: decisionValue, notes: decisionNotes },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setAssignedInterviews((previous) => previous.map((interview) => (
+        String(interview._id) === String(decisionModal._id) ? response.data.interview : interview
+      )));
+      setDecisionModal(null);
+      toast.success("Interview decision submitted");
+    } catch (error) {
+      console.error("Error submitting interview decision:", error);
+      toast.error(error.response?.data?.message || "Failed to submit interview decision");
+    } finally {
+      setIsSubmittingDecision(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -212,6 +336,214 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
         ]}
       />
 
+      {isLeaderInterviewer && (
+        <div className="flex justify-start">
+          <div
+            role="tablist"
+            aria-label="Vacancy management sections"
+            className="inline-flex flex-wrap items-center justify-start gap-1.5 rounded-2xl border border-[#D7E5E9] bg-white/80 p-1.5 shadow-sm"
+          >
+            {[
+              { id: "vacancies", label: "Vacancies" },
+              { id: "interviews", label: "Scheduled Interviews" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeHiringTab === tab.id}
+                aria-controls={tab.id === "vacancies" ? "vacancies-panel" : "scheduled-interviews-panel"}
+                onClick={() => setActiveHiringTab(tab.id)}
+                className={`min-h-10 rounded-full px-5 py-2 text-sm font-semibold shadow-sm transition-all duration-200 hover:shadow-md sm:px-6 ${
+                  activeHiringTab === tab.id
+                    ? "bg-[#12677A] text-white shadow-md"
+                    : "bg-[#E8F1F4] text-[#12677A] hover:bg-[#DCE9ED]"
+                }`}
+              >
+                {tab.label}
+                {tab.id === "interviews" && (
+                  <span
+                    className={`ml-2 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                      activeHiringTab === tab.id
+                        ? "bg-white/20 text-white"
+                        : "bg-[#12677A]/10 text-[#12677A]"
+                    }`}
+                  >
+                    {scheduledInterviewCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence mode="wait" initial={false}>
+      {isLeaderInterviewer && activeHiringTab === "interviews" && (
+        <Motion.section
+          key="scheduled-interviews-panel"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.18 }}
+          role="tabpanel"
+          id="scheduled-interviews-panel"
+          aria-label="Scheduled Interviews"
+          className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <CalendarDays size={20} />
+              </div>
+              <div>
+                <h3 className="text-xl font-black text-primary">My Assigned Interviews</h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={fetchAssignedInterviews}
+              disabled={assignedInterviewsLoading}
+              className="self-start rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-secondary transition hover:bg-gray-50 disabled:opacity-50 sm:self-auto"
+            >
+              {assignedInterviewsLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(220px,1fr)_180px_180px]">
+            <label className="relative block">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="search"
+                value={interviewSearch}
+                onChange={(event) => setInterviewSearch(event.target.value)}
+                placeholder="Search candidate, role, or email..."
+                aria-label="Search assigned interviews"
+                className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+              />
+            </label>
+            <input
+              type="date"
+              value={interviewDateFilter}
+              onChange={(event) => setInterviewDateFilter(event.target.value)}
+              aria-label="Filter interviews by date"
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+            />
+            <AdminSelect
+              value={interviewStatusFilter}
+              onChange={(event) => setInterviewStatusFilter(event.target.value)}
+              aria-label="Filter interviews by status"
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+            >
+              <option value="">All interview statuses</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </AdminSelect>
+          </div>
+
+          {assignedInterviewsError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {assignedInterviewsError}
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-xl border border-gray-200">
+            <table className="w-full min-w-[1180px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs font-bold uppercase tracking-wide text-secondary">
+                <tr>
+                  <th className="px-4 py-3">Candidate Name</th>
+                  <th className="px-4 py-3">Applied Role</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">Interview Round</th>
+                  <th className="px-4 py-3">Interview Date</th>
+                  <th className="px-4 py-3">Interview Time</th>
+                  <th className="px-4 py-3">Assigned By</th>
+                  <th className="px-4 py-3">Interview Status</th>
+                  <th className="min-w-[160px] px-4 py-3">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {assignedInterviewsLoading && assignedInterviews.length === 0 ? (
+                  <tr><td colSpan="10" className="px-4 py-10 text-center text-sm text-secondary">Loading assigned interviews...</td></tr>
+                ) : assignedInterviewsError ? (
+                  <tr><td colSpan="10" className="px-4 py-10 text-center text-sm text-red-600">Assigned interviews could not be loaded.</td></tr>
+                ) : filteredAssignedInterviews.length === 0 ? (
+                  <tr>
+                    <td colSpan="10" className="px-4 py-10 text-center text-sm text-secondary">
+                      {assignedInterviews.length === 0 && !interviewSearch && !interviewDateFilter && !interviewStatusFilter
+                        ? "No interviews assigned to you yet."
+                        : "No interviews match your filters."}
+                    </td>
+                  </tr>
+                ) : filteredAssignedInterviews.map((interview) => {
+                  const interviewStatus = interview.interviewStatus || "Scheduled";
+                  return (
+                    <tr key={interview._id} className="align-top transition hover:bg-gray-50/70">
+                      <td className="px-4 py-3 font-semibold text-primary">{interview.name}</td>
+                      <td className="px-4 py-3 text-gray-700">{interview.role}</td>
+                      <td className="px-4 py-3 text-gray-600">{interview.email}</td>
+                      <td className="px-4 py-3 text-gray-600">{interview.phone}</td>
+                      <td className="px-4 py-3">
+                        <span className="rounded-full bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-[#12637E]">
+                          {interview.interviewRound || "Technical"}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-gray-700">{formatInterviewDate(interview.interviewScheduledDate)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-gray-700">{interview.interviewScheduledTime}</td>
+                      <td className="px-4 py-3 text-gray-700">{interview.interviewScheduledBy?.name || "Admin / HR"}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${getInterviewStatusClasses(interviewStatus)}`}>
+                          {interviewStatus}
+                        </span>
+                        {interview.myDecision && (
+                          <div className="mt-1 text-[11px] font-medium text-secondary">Your decision: {interview.myDecision}</div>
+                        )}
+                      </td>
+                      <td className="min-w-[160px] px-4 py-3">
+                        <div className="flex flex-col items-start gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setInterviewDetails(interview)}
+                            className="inline-flex min-w-[132px] items-center justify-center rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-[#12637E] transition hover:bg-cyan-100"
+                          >
+                            View Details
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDecisionValue(interview.myDecision || "Selected");
+                              setDecisionNotes(interview.myNotes || "");
+                              setDecisionModal(interview);
+                            }}
+                            disabled={interviewStatus === "Cancelled"}
+                            className="inline-flex min-w-[132px] items-center justify-center rounded-full border border-primary/20 bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-secondary disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400"
+                          >
+                            {interview.myDecision ? "Update Decision" : "Submit Decision"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Motion.section>
+      )}
+
+      {(!isLeaderInterviewer || activeHiringTab === "vacancies") && (
+      <Motion.div
+        key="vacancies-panel"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.18 }}
+        role={isLeaderInterviewer ? "tabpanel" : undefined}
+        id={isLeaderInterviewer ? "vacancies-panel" : undefined}
+        aria-label={isLeaderInterviewer ? "Vacancies" : undefined}
+      >
       {/* Vacancy List */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {loading ? (
@@ -291,6 +623,9 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
           ))
         )}
       </div>
+      </Motion.div>
+      )}
+      </AnimatePresence>
 
       {/* --- VACANCY MODAL --- */}
       <AnimatePresence>
@@ -372,8 +707,193 @@ export default function VacancyManagementPage({ readOnly = false, hideSubtitle =
               </div>
               <div className="px-8 py-5 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-4">
                 <button type="button" onClick={closeModal} className="px-6 py-3 font-bold text-gray-600 hover:text-gray-900 transition">Cancel</button>
-                <button type="submit" form="vacancyForm" className="px-8 py-3 bg-primary text-white font-bold rounded-xl hover:bg-secondary transition shadow-md hover:shadow-lg">
-                  {editingVacancy ? "Update Vacancy" : "Publish Vacancy"}
+                <button
+                  type="submit"
+                  form="vacancyForm"
+                  disabled={isSavingVacancy}
+                  className="rounded-xl bg-primary px-8 py-3 font-bold text-white shadow-md transition hover:bg-secondary hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSavingVacancy
+                    ? (editingVacancy ? "Updating..." : "Publishing...")
+                    : (editingVacancy ? "Update Vacancy" : "Publish Vacancy")}
+                </button>
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {interviewDetails && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="assigned-interview-details-title"
+              className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:px-7">
+                <div>
+                  <h3 id="assigned-interview-details-title" className="text-xl font-bold tracking-tight text-primary">Interview Details</h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close interview details"
+                  onClick={() => setInterviewDetails(null)}
+                  className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 hover:text-red-500"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="grid gap-4 overflow-y-auto p-5 sm:grid-cols-2 sm:p-7">
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Candidate Name</div>
+                  <div className="mt-1.5 text-sm font-semibold leading-5 text-gray-800">{interviewDetails.name}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Applied Position</div>
+                  <div className="mt-1.5 text-sm font-semibold leading-5 text-gray-800">{interviewDetails.role}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Candidate Email</div>
+                  <div className="mt-1.5 break-all text-sm font-semibold leading-5 text-gray-800">{interviewDetails.email}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Contact Number</div>
+                  <div className="mt-1.5 text-sm font-semibold leading-5 text-gray-800">{interviewDetails.phone}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Interview Date</div>
+                  <div className="mt-1.5 text-sm font-semibold leading-5 text-gray-800">{formatInterviewDate(interviewDetails.interviewScheduledDate)}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Interview Time</div>
+                  <div className="mt-1.5 text-sm font-semibold leading-5 text-gray-800">{interviewDetails.interviewScheduledTime}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Interview Round</div>
+                  <div className="mt-1.5 text-sm font-semibold leading-5 text-gray-800">{interviewDetails.interviewRound || "Technical"}</div>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Resume</div>
+                  {interviewDetails.resumeUrl && interviewDetails.resumeUrl !== "#" ? (
+                    <a
+                      href={interviewDetails.resumeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#12637E] hover:text-[#1A9DC2] hover:underline"
+                    >
+                      <FileText size={15} /> View / Download
+                    </a>
+                  ) : <div className="mt-1 text-sm text-gray-500">Resume not available</div>}
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4 sm:col-span-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Assigned Interviewers</div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(interviewDetails.interviewers || []).length ? interviewDetails.interviewers.map((interviewer) => (
+                      <span key={interviewer._id} className="rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-[#12637E]">
+                        {interviewer.name} — {formatRoleLabel(interviewer)}
+                      </span>
+                    )) : <span className="text-sm text-gray-500">No interviewers assigned</span>}
+                  </div>
+                </div>
+              </div>
+              <div className="flex justify-end border-t border-gray-100 bg-gray-50/70 px-5 py-4 sm:px-7">
+                <button
+                  type="button"
+                  onClick={() => setInterviewDetails(null)}
+                  className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white transition hover:bg-secondary"
+                >
+                  Close
+                </button>
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {decisionModal && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="interview-decision-title"
+              className="w-full max-w-lg overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:px-6">
+                <div>
+                  <h3 id="interview-decision-title" className="text-lg font-black text-primary">Submit Interview Decision</h3>
+                  <p className="mt-1 text-xs text-secondary">{decisionModal.name} — {decisionModal.role}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close decision form"
+                  onClick={() => setDecisionModal(null)}
+                  className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 hover:text-red-500"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="space-y-4 p-5 sm:p-6">
+                <p className="text-sm text-gray-600">Select your decision. Admin/HR will continue the existing hiring workflow.</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {["Selected", "Rejected", "On Hold"].map((decision) => (
+                    <button
+                      key={decision}
+                      type="button"
+                      aria-pressed={decisionValue === decision}
+                      onClick={() => setDecisionValue(decision)}
+                      className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${
+                        decisionValue === decision
+                          ? decision === "Rejected"
+                            ? "border-red-300 bg-red-50 text-red-700"
+                            : decision === "On Hold"
+                              ? "border-amber-300 bg-amber-50 text-amber-700"
+                              : "border-green-300 bg-green-50 text-green-700"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                    >
+                      {decision}
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <label htmlFor="interview-decision-notes" className="mb-1.5 block text-xs font-semibold text-gray-600">
+                    Note <span className="font-normal text-gray-400">(optional)</span>
+                  </label>
+                  <textarea
+                    id="interview-decision-notes"
+                    value={decisionNotes}
+                    onChange={(event) => setDecisionNotes(event.target.value)}
+                    rows={3}
+                    maxLength={2000}
+                    placeholder="Add a note about your decision..."
+                    className="w-full resize-y rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50/70 px-5 py-4 sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => setDecisionModal(null)}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={submitDecision}
+                  disabled={isSubmittingDecision}
+                  className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmittingDecision ? "Submitting..." : "Submit Decision"}
                 </button>
               </div>
             </Motion.div>

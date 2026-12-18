@@ -70,7 +70,7 @@ export default function EmployeeTasksPage() {
       }
       await apiPatch(`/employee/tasks/${taskId}/status`, payload);
       setMessage("Task status synchronized successfully.");
-      fetchMyTasks();
+      await fetchMyTasks();
       setCompletionModal({ isOpen: false, taskId: null, status: null });
     } catch (e) { setMessage(e.message || "Failed to update status"); }
   };

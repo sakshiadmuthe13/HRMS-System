@@ -40,6 +40,7 @@ import { updateWorkLogEntry } from "../controllers/employeeController.js";
 import {
   addCandidate,
   getCandidates,
+  getEligibleInterviewers,
   updateCandidate,
   sendCandidateEmail,
   parseResume
@@ -122,6 +123,7 @@ router.get("/users/:id/view", getUserFullView);
 // Hiring Pipeline
 router.post("/hiring/candidates", uploadSingleFile, uploadToImageKit, addCandidate);
 router.get("/hiring/candidates", getCandidates);
+router.get("/hiring/interviewers", getEligibleInterviewers);
 router.put("/hiring/candidates/:id", updateCandidate);
 router.post("/hiring/candidates/:id/email", uploadArray, sendCandidateEmail);
 router.post("/hiring/parse-resume", uploadSingleFile, parseResume);

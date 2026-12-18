@@ -37,18 +37,32 @@ const TIME_SLOTS = [
   "07:00 PM - 08:00 PM"
 ];
 
+const getTodayInIndia = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+  const dateParts = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+};
+
 export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = false }) {
   const [logs, setLogs] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
   const [myTasks, setMyTasks] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [selectedDate, setSelectedDate] = useState(getTodayInIndia);
   const [selectedUser, setSelectedUser] = useState("All");
   const [loading, setLoading] = useState(false);
 
   // Add Log Modal State for Employees & Leaders
   const [showAddModal, setShowAddModal] = useState(false);
   const [logForm, setLogForm] = useState({ timeSlot: "09:00 AM - 10:00 AM", activity: "", projectId: "", taskId: "", linkUrl: "", files: [], status: "Completed" });
+  const [submittedTimeSlots, setSubmittedTimeSlots] = useState([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
   const [submitLoading, setSubmitLoading] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
   const [editForm, setEditForm] = useState(null);
@@ -57,6 +71,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
   const role = localStorage.getItem("role") || "admin";
   const isLeader = isLeaderRole({ role, position: localStorage.getItem("position") });
   const apiPrefix = isLeader ? "/leader" : (role === "employee" ? "/employee" : (role === "hr" ? "/hr" : "/admin"));
+  const activityApiPrefix = isLeader ? "/leader" : "/employee";
   const employeeName = localStorage.getItem("name") || "Employee";
 
   const fetchEmployees = useCallback(async () => {
@@ -150,15 +165,66 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
     fetchLogs();
   }, [fetchLogs]);
 
+  const refreshAvailability = useCallback(async (date) => {
+    const result = await fetchJson(
+      `${activityApiPrefix}/work-logs/availability?date=${encodeURIComponent(date)}`
+    );
+    const availableSlots = Array.isArray(result?.submittedTimeSlots) ? result.submittedTimeSlots : [];
+    setSubmittedTimeSlots(availableSlots);
+    setAvailabilityError("");
+    setLogForm((current) => ({
+      ...current,
+      timeSlot: availableSlots.includes(current.timeSlot)
+        ? TIME_SLOTS.find((slot) => !availableSlots.includes(slot)) || current.timeSlot
+        : current.timeSlot
+    }));
+    return availableSlots;
+  }, [activityApiPrefix]);
+
+  useEffect(() => {
+    let isCurrentRequest = true;
+    setAvailabilityLoading(true);
+    setAvailabilityError("");
+    setSubmittedTimeSlots([]);
+    fetchJson(`${activityApiPrefix}/work-logs/availability?date=${encodeURIComponent(selectedDate)}`)
+      .then((result) => {
+        if (!isCurrentRequest) return;
+        const availableSlots = Array.isArray(result?.submittedTimeSlots) ? result.submittedTimeSlots : [];
+        setSubmittedTimeSlots(availableSlots);
+        setLogForm((current) => ({
+          ...current,
+          timeSlot: availableSlots.includes(current.timeSlot)
+            ? TIME_SLOTS.find((slot) => !availableSlots.includes(slot)) || current.timeSlot
+            : current.timeSlot
+        }));
+      })
+      .catch((error) => {
+        if (!isCurrentRequest) return;
+        setAvailabilityError(error.message || "Failed to fetch submitted time slots.");
+        console.error("Failed to fetch work log availability:", error);
+      })
+      .finally(() => {
+        if (isCurrentRequest) setAvailabilityLoading(false);
+      });
+    return () => {
+      isCurrentRequest = false;
+    };
+  }, [activityApiPrefix, selectedDate]);
+
   const handleAddLogSubmit = async (e) => {
     e.preventDefault();
     if (!logForm.activity.trim()) {
       alert("Please enter activity / work description.");
       return;
     }
+    if (submittedTimeSlots.includes(logForm.timeSlot)) {
+      alert("This time slot has already been submitted for the selected date.");
+      return;
+    }
     setSubmitLoading(true);
     try {
       const formData = new FormData();
+      formData.append("date", selectedDate);
       formData.append("timeSlot", logForm.timeSlot);
       formData.append("activity", logForm.activity);
       if (logForm.projectId) formData.append("projectId", logForm.projectId);
@@ -176,7 +242,7 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
       const headers = {};
       if (token) headers.Authorization = `Bearer ${token}`;
 
-      const res = await fetch(`${API_BASE}/employee/work-logs`, {
+      const res = await fetch(`${API_BASE}${activityApiPrefix}/work-logs`, {
         method: "POST",
         body: formData,
         headers,
@@ -191,10 +257,22 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
         throw new Error(text?.message || text?.error?.message || text?.error || res.statusText || "API error");
       }
 
+      const updatedSubmittedSlots = Array.from(new Set([...submittedTimeSlots, logForm.timeSlot]));
+      setSubmittedTimeSlots(updatedSubmittedSlots);
+      setLogForm((current) => ({
+        ...current,
+        timeSlot: TIME_SLOTS.find((slot) => !updatedSubmittedSlots.includes(slot)) || current.timeSlot
+      }));
+      try {
+        await refreshAvailability(selectedDate);
+      } catch (error) {
+        setAvailabilityError(error.message || "Failed to refresh submitted time slots.");
+        console.error("Failed to refresh work log availability:", error);
+      }
       alert("Work log entry added successfully!");
       setShowAddModal(false);
-      setLogForm({ timeSlot: "09:00 AM - 10:00 AM", activity: "", projectId: "", taskId: "", linkUrl: "", files: [], status: "Completed" });
-      fetchLogs();
+      setLogForm((current) => ({ ...current, activity: "", projectId: "", taskId: "", linkUrl: "", files: [], status: "Completed" }));
+      await fetchLogs();
     } catch (err) {
       alert(err.message || "Failed to add work log entry");
     } finally {
@@ -579,14 +657,17 @@ export default function AdminWorkLogsPage({ readOnly = false, hideSubtitle = fal
                   required
                   value={logForm.timeSlot}
                   onChange={(e) => setLogForm({ ...logForm, timeSlot: e.target.value })}
+                  disabled={availabilityLoading || TIME_SLOTS.every((slot) => submittedTimeSlots.includes(slot))}
                   className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-primary outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                 >
                   {TIME_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
+                    <option key={slot} value={slot} disabled={submittedTimeSlots.includes(slot)}>
+                      {slot}{submittedTimeSlots.includes(slot) ? " — Already Submitted" : ""}
                     </option>
                   ))}
                 </AdminSelect>
+                {availabilityError && <p className="text-xs font-medium text-red-600">{availabilityError}</p>}
+                {!availabilityError && availabilityLoading && <p className="text-xs font-medium text-secondary">Checking submitted time slots…</p>}
               </div>
 
               <div className="space-y-1.5">

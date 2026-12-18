@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Navigate } from "react-router-dom";
-import { Users, Briefcase, FileText, ClipboardCheck, Calendar, Clock, Layout, CheckCircle2 } from "lucide-react";
+import { Users, Briefcase, FileText, ClipboardCheck, Calendar, CalendarClock, Clock, Layout, CheckCircle2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import AdminSidebar from "../admin/AdminSidebar";
 import DashboardNavbar from "../../components/DashboardNavbar";
@@ -22,6 +22,7 @@ import { getNotificationTab } from "../../utils/notificationNavigation";
 import { saveActiveDashboardTab } from "../../utils/activeDashboardTab";
 import { readDashboardNavigation, writeDashboardNavigation } from "../../utils/dashboardNavigation";
 import { isLeaderRole } from "../../utils/roleRouting";
+import { useNotifications } from "../../contexts/useNotifications";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000/api";
 
@@ -48,6 +49,7 @@ const TABS = [
 ];
 
 const LeaderDashboardContent = () => {
+  const { hiringCandidateUpdate } = useNotifications();
   const [initialNavigation] = useState(() => readDashboardNavigation("hrms-active-leader-tab", TABS));
   const [active, setActive] = useState(initialNavigation.tab);
   const [dashboardFilter, setDashboardFilter] = useState(initialNavigation.filter);
@@ -79,6 +81,7 @@ const LeaderDashboardContent = () => {
     }
   });
   const [summary, setSummary] = useState(null);
+  const [scheduledInterviewCount, setScheduledInterviewCount] = useState(0);
   const [tasks, setTasks] = useState([]);
   const [teamAttendance, setTeamAttendance] = useState([]);
   const [analytics, setAnalytics] = useState(null);
@@ -148,6 +151,29 @@ const LeaderDashboardContent = () => {
     }
   }, [active]);
 
+  useEffect(() => {
+    if (active !== "Dashboard") return undefined;
+    let isCurrent = true;
+
+    apiGet("/leader/hiring/assigned-interviews")
+      .then((interviews) => {
+        if (!isCurrent) return;
+        const scheduledIds = new Set(
+          (Array.isArray(interviews) ? interviews : [])
+            .filter((interview) => interview.interviewStatus === "Scheduled")
+            .map((interview) => String(interview._id))
+        );
+        setScheduledInterviewCount(scheduledIds.size);
+      })
+      .catch((error) => {
+        console.error("Error fetching scheduled interview count:", error);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [active, hiringCandidateUpdate]);
+
   if (pageLoading) return <DashboardSkeleton role="leader" />;
 
   const toggleCollapse = () => {
@@ -177,6 +203,7 @@ const LeaderDashboardContent = () => {
     { label: "Total Projects", val: analytics?.projects?.total ?? "—", icon: <Briefcase size={18} />, targetTab: "My Projects", filter: { projectStatus: "All" } },
     { label: "Completed Projects", val: analytics?.projects?.completed ?? "—", icon: <CheckCircle2 size={18} />, targetTab: "My Projects", filter: { projectStatus: "Completed" } },
     { label: "Working Projects", val: analytics?.projects?.ongoing ?? "—", icon: <Clock size={18} />, targetTab: "My Projects", filter: { projectStatus: "Ongoing" } },
+    { label: "Scheduled Interviews", val: scheduledInterviewCount, icon: <CalendarClock size={18} />, targetTab: "Hiring Requirements", filter: { hiringTab: "interviews" } },
   ];
   const positionSlices = (analytics?.positions || []).filter((item) => item.count > 0);
   const totalPositionCount = positionSlices.reduce((sum, item) => sum + (item.count || 0), 0);
@@ -208,7 +235,7 @@ const LeaderDashboardContent = () => {
               <DashboardKpiGrid
                 cards={summaryCards}
                 onNavigate={navigateTo}
-                columnsClassName="grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+                columnsClassName="grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
               />
 
               {teamAttendance.filter(m => m.status === 'Leave').length > 0 && (
@@ -456,7 +483,9 @@ const LeaderDashboardContent = () => {
               {active === "Leaves" && <LeaderLeavesPage initialPeriod={dashboardFilter.period} />}
               {active === "Assign Task" && <AssignTaskPage />}
               {active === "Work Activity Logs" && <AdminWorkLogsPage hideSubtitle />}
-              {active === "Hiring Requirements" && <VacancyManagementPage hideSubtitle />}
+              {active === "Hiring Requirements" && (
+                <VacancyManagementPage hideSubtitle initialHiringTab={dashboardFilter.hiringTab} />
+              )}
               {active === "Profile" && <Profile />}
             </AdminModuleScope>
           )}

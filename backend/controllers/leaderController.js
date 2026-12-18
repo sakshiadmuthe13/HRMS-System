@@ -18,6 +18,7 @@ import User from "../models/User.js";
 import { sendMail } from "../config/nodemailer.js";
 import { createNotification } from "./notificationController.js";
 import { notifyProfileDocumentUpload } from "../utils/profileDocumentNotifications.js";
+import { addTaskProgressToProjects } from "../utils/projectTaskProgress.js";
 
 // ---------------- Celebrations ------------------
 // Helpers to compute today's IST date parts and query users
@@ -121,7 +122,7 @@ export const getLeaderProjects = async (req, res) => {
       .populate("assignedTeams", "name")
       .sort({ startDate: -1 });
 
-    res.status(200).json(projects);
+    res.status(200).json(await addTaskProgressToProjects(projects));
   } catch (err) {
     console.error("Error fetching leader projects:", err);
     res.status(500).json({ message: "Failed to fetch leader projects." });
@@ -155,15 +156,15 @@ export const updateLeaderProjectStatus = async (req, res) => {
     }
 
     project.status = status;
-    if (status === "To Do") project.completion = 0;
-    else if (status === "In Progress") project.completion = 50;
-    else if (status === "Completed") project.completion = 100;
     await project.save();
 
+    const [projectWithProgress] = await addTaskProgressToProjects([project]);
     return res.status(200).json({
       _id: project._id,
       status: project.status,
-      completion: project.completion,
+      completion: projectWithProgress.completion,
+      totalTasks: projectWithProgress.totalTasks,
+      completedTasks: projectWithProgress.completedTasks,
     });
   } catch (error) {
     console.error("updateLeaderProjectStatus error:", error);

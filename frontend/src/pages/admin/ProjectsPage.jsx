@@ -65,13 +65,6 @@ const apiDelete = (p) => fetchJson(p, { method: "DELETE" });
 
 const LEADER_PROJECT_STATUSES = ["To Do", "In Progress", "On Hold", "Completed", "Cancelled"];
 const getLeaderStatus = (status) => status === "Planning" ? "To Do" : status;
-const getLeaderProgress = (status, currentProgress) => {
-  if (status === "To Do" || status === "Planning") return 0;
-  if (status === "In Progress") return 50;
-  if (status === "Completed") return 100;
-  const progress = Number(currentProgress);
-  return Number.isFinite(progress) ? progress : 0;
-};
 
 const emptyProject = {
   name: "",
@@ -440,9 +433,8 @@ const ProjectsPage = ({ isLeader = false, readOnly = false, hideSubtitle = false
                     </td>
                     <td className="p-5">
                       {(() => {
-                        const progress = isLeader
-                          ? getLeaderProgress(p.status, p.completion)
-                          : p.completion;
+                        const value = Number(p.completion);
+                        const progress = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
                         return (
                       <div className="flex items-center gap-3">
                         <div className="flex-1 h-2 bg-gray-50 rounded-full overflow-hidden">

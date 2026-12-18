@@ -84,6 +84,7 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isConnected, setIsConnected] = useState(false);
+  const [hiringCandidateUpdate, setHiringCandidateUpdate] = useState(null);
   const socketRef = useRef(null);
 
   // ── Fetch notifications from API ──────────────────────────────────────────
@@ -163,6 +164,7 @@ export const NotificationProvider = ({ children }) => {
 
     // ── Notification event (new targeted event name) ───────────────────────
     socket.on("new-notification", handleNewNotification);
+    socket.on("hiring-candidate-updated", setHiringCandidateUpdate);
 
     // Fetch initial notifications
     fetchNotifications();
@@ -223,6 +225,7 @@ export const NotificationProvider = ({ children }) => {
         notifications,
         unreadCount,
         isConnected,
+        hiringCandidateUpdate,
         markAsRead,
         markAllAsRead,
         registerUser,

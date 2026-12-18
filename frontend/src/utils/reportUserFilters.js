@@ -35,7 +35,10 @@ export const reportRoleLabel = (user) => {
 
 export const reportTypeForUser = (user) => {
   const position = normalizeReportValue(user?.position);
-  if (user?.role === "tech_lead" || position === "tech lead") return "tech-lead";
+  if (user?.role === "team_lead") return "team-lead";
+  if (user?.role === "tech_lead") return "tech-lead";
+  if (position === "team lead") return "team-lead";
+  if (position === "tech lead") return "tech-lead";
   if (["ba", "business analyst"].includes(position)) return "ba";
   if (position === "sales executive") return "sales-executive";
   return "";
